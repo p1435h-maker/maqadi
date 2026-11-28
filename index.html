@@ -120,6 +120,11 @@
 
   .tabs{display:flex;gap:3px;margin-top:12px;background:#ebe6da;padding:4px;border-radius:14px}
   .tab{flex:1 1 0;min-width:0;border:0;background:none;font:inherit;font-size:clamp(12.5px,3.6vw,15px);white-space:nowrap;letter-spacing:-.2px;font-weight:700;color:var(--soft);padding:10px 3px;border-radius:11px;cursor:pointer;display:flex;gap:4px;justify-content:center;align-items:center}
+  .tab{position:relative}
+  .newdot{position:absolute;top:-5px;left:4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#e5533d;color:#fff;font-size:10.5px;font-weight:800;line-height:17px;text-align:center;box-shadow:0 0 0 2px var(--bg)}
+  .newtag{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:#e5533d;border-radius:7px;padding:1px 7px;margin-inline-end:7px;vertical-align:3px;animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.55}}
+  .item.fresh{background:#fff8f2}
   .tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0001}
   .cnt{font-size:11px;background:var(--green);color:#fff;border-radius:999px;padding:0 6px;font-weight:700}
   .tab:not(.on) .cnt{background:#cfc8b8}
@@ -158,15 +163,15 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي</h1><span class="ver">الإصدار&nbsp;14</span></div>
+      <div class="ttl"><h1>مقاضي</h1><span class="ver">الإصدار&nbsp;16</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
       <button class="hmore" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
     </div>
     <div class="tabs">
-      <button class="tab on" data-tab="day">مقاضي اليوم&zwnj; <span class="cnt" id="cntDay">0</span></button>
-      <button class="tab" data-tab="long">مقاضي طويلة&zwnj; <span class="cnt" id="cntLong">0</span></button>
+      <button class="tab on" data-tab="day">مقاضي اليوم&zwnj; <span class="cnt" id="cntDay">0</span><span class="newdot" id="newDay"></span></button>
+      <button class="tab" data-tab="long">مقاضي طويلة&zwnj; <span class="cnt" id="cntLong">0</span><span class="newdot" id="newLong"></span></button>
       <button class="tab" data-tab="saved">المحفوظات&zwnj; <span class="cnt" id="cntSaved">0</span></button>
     </div>
     <form class="add" id="addForm" autocomplete="off">
@@ -210,7 +215,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 14;
+const VERSION = 16;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -412,12 +417,16 @@ function connect(){
     if(!p || p.dev === S.dev) { save(); return; }
     const live = m.time >= connectAt - 3;
     if(p.me){ S.members = S.members || {}; S.members[p.me] = Math.max(S.members[p.me] || 0, m.time*1000); }
+    if(p.k === 'back'){ if(p.to === S.me) bellBack(p); return; }
     if(p.k === 'bell'){ save(); if(Date.now()/1000 - m.time < 180 && (!p.to || p.to === S.me)) ringIn(p); return; }
     let kinds = [];
     if(p.k === 'hdel' && p.key){ if(S.counts[p.key]){ delete S.counts[p.key]; save(); render(); } return; }
     if(p.k === 'op' && p.it) { const r = apply(p.it); if(r) kinds.push({r, it:p.it}); }
     if(p.k === 'snap' && Array.isArray(p.its)) for(const it of p.its){ const r = apply(it); if(r) kinds.push({r,it}); }
-    if(kinds.length){ save(); render(kinds.filter(k=>k.r==='add').map(k=>k.it.id)); if(live) alertFor(kinds); }
+    if(kinds.length){
+      S.fresh = S.fresh || {};
+      for(const k of kinds) if((k.r === 'add' || k.r === 'edit') && !k.it.s && !k.it.d) S.fresh[k.it.id] = 1;
+      save(); render(kinds.filter(k=>k.r==='add').map(k=>k.it.id)); if(live) alertFor(kinds); }
     else save();
   };
   es.onerror = () => { setOnline(false); es.close(); es = null; setTimeout(()=>{ if(!es) connect(); }, 3000); };
@@ -503,36 +512,68 @@ let bellTo = '';
 function bellMenu(){
   const ms = members();
   const who = [''].concat(ms).map(n => `<button type="button" class="chip ${n===bellTo?'':'ex'}" data-to="${esc(n)}">${n ? esc(n) : 'الجميع'}${ZW}</button>`).join('');
-  const noNum = bellTo && !(S.phones||{})[bellTo];
   sheet('🔔 الجرس', `<label class="lbl">لمن؟</label><div class="sugg" style="margin-top:0">${who}</div>
-    ${noNum ? `<label class="lbl">رقم واتساب ${esc(bellTo)} (مرة واحدة فقط)</label><input id="bellNum" class="fld" inputmode="tel" placeholder="05xxxxxxxx">` : ''}
-    <label class="lbl">اختر العبارة فيرنّ الجرس وتُفتح رسالة الواتساب</label>
-    <div class="acts">${PHRASES_BELL.map((t,i) => `<button class="act" data-ph="${i}"><span class="ic">💬</span>${esc(t)}</button>`).join('')}
-      <button class="act" data-ph="-1"><span class="ic">🔔</span>جرس فقط</button></div>`);
-  $('actBody').onclick = e => {
-    const c = e.target.closest('[data-to]'); if(c){ bellTo = c.dataset.to; bellMenu(); return; }
-    const b = e.target.closest('[data-ph]'); if(!b) return;
-    if(noNum){ const v = waNum($('bellNum').value); if(v.length >= 9){ S.phones = S.phones || {}; S.phones[bellTo] = v; save(); } }
-    const i = +b.dataset.ph, txt = i >= 0 ? PHRASES_BELL[i] : '';
-    sendBell(bellTo, txt);
-  };
+    <button class="btn" id="ringBtn" style="font-size:19px">🔔 رنّ</button>`);
+  $('actBody').onclick = e => { const c = e.target.closest('[data-to]'); if(c){ bellTo = c.dataset.to; bellMenu(); } };
+  $('ringBtn').onclick = () => sendBell(bellTo);
 }
 document.getElementById('bellBtn').onclick = () => { bellTo = ''; bellMenu(); };
-function sendBell(to, txt){
-  closeSheet();
-  publish({v:VERSION, k:'bell', dev:S.dev, from:S.me, to, txt, tone: S.tone || 'door'});      // يرنّ داخل التطبيق إن كان مفتوحاً
-  toast('🔔 رنّ الجرس ' + (to ? 'عند ' + to : 'عند الجميع'));
-  const msg = '🔔 ' + (txt || 'جرس من مقاضي') + '\n— ' + S.me + '\n' + appLink();
-  const num = to && (S.phones||{})[to];
-  const url = (num ? 'https://wa.me/' + num : 'https://wa.me/') + '?text=' + encodeURIComponent(msg);
-  setTimeout(() => { location.href = url; }, 350);               // يفتح الواتساب والرسالة جاهزة
+
+/* حالة الجرس عند المرسل: ⏳ ثم ✓ رنّ ثم ✓✓ شافه — وبعد 20 ثانية بلا رنين يُقترح الواتساب */
+let BELL = null;
+function sendBell(to){
+  const targets = to ? [to] : members();
+  BELL = {id: rid(6), to, st: Object.fromEntries(targets.map(n => [n, 'wait'])), late: false, open: true};
+  publish({v:VERSION, k:'bell', id: BELL.id, dev:S.dev, from:S.me, to, tone: S.tone || 'door'});
+  const id = BELL.id;
+  setTimeout(() => { if(BELL && BELL.id === id){ BELL.late = true; if(Object.values(BELL.st).includes('wait') || !targets.length) bellStatus(true); } }, 20000);
+  bellStatus();
+}
+function bellBack(p){
+  if(!BELL || p.id !== BELL.id || !p.me) return;
+  const cur = BELL.st[p.me];
+  if(cur === 'seen') return;
+  BELL.st[p.me] = p.st === 'seen' ? 'seen' : 'rung';
+  if(BELL.open) bellStatus();
+}
+function bellStatus(force){
+  if(!BELL) return;
+  if(!force && !BELL.open) return;
+  BELL.open = true;
+  const names = Object.keys(BELL.st);
+  const lab = st => st === 'seen' ? '<span style="color:var(--green);font-weight:700">✓✓ شافه</span>'
+    : st === 'rung' ? '<span style="color:var(--green);font-weight:700">✓ رنّ عنده</span>'
+    : BELL.late ? '<span style="color:var(--red);font-weight:700">لم يرنّ</span>' : '<span style="color:var(--soft)">⏳ جاري الرنّ…</span>';
+  const missing = names.filter(n => BELL.st[n] === 'wait');
+  let html = names.length
+    ? `<div class="acts">${names.map(n => `<div style="display:flex;justify-content:space-between;padding:10px 6px;font-size:16px;border-bottom:1px solid var(--line)"><span>${esc(n)}${ZW}</span>${lab(BELL.st[n])}</div>`).join('')}</div>`
+    : `<p>لا يوجد أحد من أهل البيت بعد.</p>`;
+  if(BELL.late && (missing.length || !names.length)){
+    const one = missing.length === 1 ? missing[0] : '';
+    const noNum = one && !(S.phones||{})[one];
+    html += `<p style="margin:14px 0 4px;color:var(--ink)">${one ? `لم يرنّ عند ${esc(one)}${ZW}، غالباً التطبيق مغلق — أرسل له واتساب:` : 'لم يرنّ عند بعضهم، غالباً التطبيق مغلق — أرسل واتساب:'}</p>
+      ${noNum ? `<input id="bellNum" class="fld" inputmode="tel" placeholder="رقم واتساب ${esc(one)} 05xxxxxxxx">` : ''}
+      <div class="acts">${PHRASES_BELL.map((t,i) => `<button class="act" data-ph="${i}"><span class="ic">💬</span>${esc(t)}</button>`).join('')}</div>`;
+  }
+  sheet('🔔 ' + (BELL.to ? 'الجرس عند ' + BELL.to : 'الجرس عند الجميع'), html);
+  $('actCancel').textContent = 'إغلاق';
+  $('actBody').onclick = e => {
+    const b = e.target.closest('[data-ph]'); if(!b) return;
+    const one = missing.length === 1 ? missing[0] : '';
+    if(one && $('bellNum')){ const v = waNum($('bellNum').value); if(v.length >= 9){ S.phones = S.phones || {}; S.phones[one] = v; save(); } }
+    const msg = '🔔 ' + PHRASES_BELL[+b.dataset.ph] + '\n— ' + S.me + '\n' + appLink();
+    const num = one && (S.phones||{})[one];
+    closeSheet(); BELL = null;
+    location.href = (num ? 'https://wa.me/' + num : 'https://wa.me/') + '?text=' + encodeURIComponent(msg);
+  };
 }
 function ringIn(p){
   playTone(p.tone); vibrate([300,120,300,120,300]);
+  if(p.id) publish({v:VERSION, k:'back', dev:S.dev, id:p.id, to:p.from, st:'rung'});
   const title = '🔔 ' + (p.from || 'أحد أهل البيت') + (p.to ? ' يناديك' : ' يرنّ الجرس');
-  sheet(title, `<p style="font-size:19px;color:var(--ink);margin:6px 0 4px;line-height:1.7">${esc(p.txt || 'جرس')}</p><button class="btn" id="bellOk">حسناً</button>`);
-  $('bellOk').onclick = closeSheet;
-  notify(title, p.txt || '');
+  sheet(title, `<button class="btn" id="bellOk">حسناً</button>`);
+  $('bellOk').onclick = () => { closeSheet(); if(p.id) publish({v:VERSION, k:'back', dev:S.dev, id:p.id, to:p.from, st:'seen'}); };
+  notify(title, 'افتح مقاضي');
 }
 function phonesMenu(){
   const ms = members();
@@ -682,9 +723,10 @@ function row(it, isNew){
                     : it.p ? 'نقله ' + esc(it.p) + ' لليوم · ' + ago(added(it))
                     : (it.a ? 'أضافه ' + esc(it.a) + ' · ' : '') + ago(added(it));
   const cat = catOf(it);
-  return `<div class="item ${it.s?'done':''} ${isNew?'new':''}" data-id="${it.id}" style="--cc:${cat.c}">
+  const fr = !it.s && S.fresh && S.fresh[it.id];
+  return `<div class="item ${it.s?'done':''} ${isNew?'new':''} ${fr?'fresh':''}" data-id="${it.id}" style="--cc:${cat.c}">
     <div class="box">${CHECK}</div>
-    <div class="txt"><div class="name">${esc(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
+    <div class="txt"><div class="name">${fr ? '<span class="newtag">جديد</span>' : ''}${esc(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
     <button class="more" data-more="${it.id}" aria-label="خيارات">${DOTS}</button></div>`;
 }
 function render(newIds){
@@ -692,6 +734,12 @@ function render(newIds){
   const all = Object.values(S.items).filter(it=>!it.d);
   $('cntDay').textContent = all.filter(it=>!it.s && !isLong(it)).length;
   $('cntLong').textContent = all.filter(it=>!it.s && isLong(it)).length;
+  const F = S.fresh || {};
+  for(const id in F){ const it = S.items[id]; if(!it || it.d || it.s) delete F[id]; }
+  const nd = all.filter(it => F[it.id] && !isLong(it)).length, nl = all.filter(it => F[it.id] && isLong(it)).length;
+  $('newDay').textContent = nd || ''; $('newDay').style.display = nd ? '' : 'none';
+  $('newLong').textContent = nl || ''; $('newLong').style.display = nl ? '' : 'none';
+  scheduleSeen();
   $('cntSaved').textContent = Object.keys(S.counts).length;
   const sl = S.sort === 'cat' ? '🎨<small>القسم</small>' : 'أ-ي<small>أبجدي</small>';
   $('sortBtn').innerHTML = sl; $('sortBtn2').innerHTML = sl;
@@ -718,7 +766,22 @@ function render(newIds){
 }
 /* الشطب والإعادة بضغطتين */
 let lastTap = {id:null, t:0}, tapTimer = null;
+let seenTimer = null;
+function scheduleSeen(){
+  if(document.visibilityState !== 'visible' || TAB === 'saved') return;
+  const F = S.fresh || {};
+  if(!Object.keys(F).some(id => S.items[id] && inTab(S.items[id]))) return;
+  clearTimeout(seenTimer);
+  seenTimer = setTimeout(() => {
+    if(document.visibilityState !== 'visible') return;
+    let ch = false;
+    for(const id in F){ const it = S.items[id]; if(it && inTab(it) && TAB !== 'saved'){ delete F[id]; ch = true; } }
+    if(ch){ save(); render(); }
+  }, 5000);
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') scheduleSeen(); else clearTimeout(seenTimer); });
 function tapItem(id){
+  if(S.fresh && S.fresh[id]){ delete S.fresh[id]; save(); render(); }
   const now = Date.now();
   if(lastTap.id === id && now - lastTap.t < 450){ clearTimeout(tapTimer); lastTap = {id:null, t:0}; toggle(id); return; }
   lastTap = {id, t:now}; clearTimeout(tapTimer);
@@ -899,7 +962,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
 function sheet(title, html){
   $('actTitle').textContent = title; $('actBody').innerHTML = html; $('actSheet').classList.add('show');
 }
-function closeSheet(){ $('actSheet').classList.remove('show'); }
+function closeSheet(){ $('actSheet').classList.remove('show'); $('actCancel').textContent = 'إلغاء'; if(BELL) BELL.open = false; }
 $('actCancel').onclick = closeSheet;
 $('actSheet').addEventListener('click', e => { if(e.target.id === 'actSheet') closeSheet(); });
 
