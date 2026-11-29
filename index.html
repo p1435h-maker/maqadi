@@ -53,6 +53,7 @@
   .pbtn.mtog{position:relative}
   .mbadge{position:absolute;top:-6px;right:-8px;left:auto;min-width:18px;height:18px;border-radius:9px;background:#d62b2b;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;padding:0 5px;display:none;box-shadow:0 0 0 2px var(--bg,#f4f2ec)}
   .tabs.away{background:#f0892b}
+  html.pageaway, html.pageaway body{background:#fbe6cc !important}
   .tab.away{background:var(--card) !important;color:#9a4d0c !important;box-shadow:0 1px 3px #0002}
   .tab.away .cnt{background:#f0892b33 !important;color:#9a4d0c !important}
   .tabs .sbtn{flex:none;width:46px;align-self:stretch;height:auto;border-radius:11px;font-size:14px !important;padding:0}
@@ -182,7 +183,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V25</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V26</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -241,7 +242,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 25;
+const VERSION = 26;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1151,6 +1152,7 @@ function updateCur(){
   $('curTab').innerHTML = names[TAB] + '&zwnj; <span class="cnt">' + $(src).textContent + '</span>';
   $('curTab').classList.toggle('away', TAB !== 'day');
   $('tabsBox').classList.toggle('away', TAB !== 'day');
+  document.documentElement.classList.toggle('pageaway', TAB !== 'day');
   $('curTab').classList.toggle('on', TAB === 'day');
   const nl = +$('cntLong').textContent || 0;
   $('mBadge').textContent = nl; $('mBadge').style.display = nl ? 'block' : 'none';
