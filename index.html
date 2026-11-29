@@ -52,8 +52,9 @@
   .pbtn.mtog.on{color:var(--green)}
   .pbtn.mtog{position:relative}
   .mbadge{position:absolute;top:-6px;right:-8px;left:auto;min-width:18px;height:18px;border-radius:9px;background:#d62b2b;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;padding:0 5px;display:none;box-shadow:0 0 0 2px var(--bg,#f4f2ec)}
-  .tab.away{background:#f0892b !important;color:#fff !important;box-shadow:0 2px 8px #f0892b55}
-  .tab.away .cnt{background:#ffffff40 !important;color:#fff !important}
+  .tabs.away{background:#f0892b}
+  .tab.away{background:var(--card) !important;color:#9a4d0c !important;box-shadow:0 1px 3px #0002}
+  .tab.away .cnt{background:#f0892b33 !important;color:#9a4d0c !important}
   .tabs .sbtn{flex:none;width:46px;align-self:stretch;height:auto;border-radius:11px;font-size:14px !important;padding:0}
   .tabs .sbtn small{font-size:9.5px}
   .sbtn{border:1.5px solid var(--line) !important;background:var(--card) !important;color:var(--ink) !important;font:inherit !important;font-size:15px !important;font-weight:800;width:56px;border-radius:16px;cursor:pointer;display:grid;place-items:center;line-height:1.1;padding:0}
@@ -181,7 +182,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V24</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V25</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -189,7 +190,7 @@
     </div>
     <div class="trow">
       <div class="mbox"><button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯<span class="mbadge" id="mBadge"></span></button></div>
-      <div class="tabs">
+      <div class="tabs" id="tabsBox">
       <button class="tab on" id="curTab" aria-label="اللسان الحالي"></button>
       <button type="button" class="pbtn" id="openAdd" aria-label="إضافة">+</button>
       <button type="button" class="sbtn" id="sortBtn" aria-label="فرز"></button>
@@ -205,7 +206,7 @@
       <input id="qin" class="qin" placeholder="الكمية والملاحظة (اختياري)" enterkeyhint="done" autocomplete="off" maxlength="60">
       <button type="button" class="catb" id="catBtn" aria-label="القسم"></button>
     </form>
-    <div class="find" id="findBox"><input id="findInp" placeholder="ابحث في المحفوظات…" autocomplete="off"><button type="button" class="sbtn" id="sortBtn2" aria-label="الترتيب"></button></div>
+    <div class="find" id="findBox"><input id="findInp" placeholder="ابحث في المحفوظات…" autocomplete="off"></div>
     <div class="selhint" id="selHint"></div>
     <div class="sugg" id="sugg"></div>
     <button class="install" id="installBtn">⬇︎ ثبّت «مقاضي» على الجوال</button>
@@ -240,7 +241,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 24;
+const VERSION = 25;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -772,7 +773,7 @@ function render(newIds){
   $('cntSaved').textContent = Object.keys(S.counts).length;
   updateCur();
   const sl = S.sort === 'cat' ? '🎨<small>فرز</small>' : 'az<small>فرز</small>';
-  $('sortBtn').innerHTML = sl; $('sortBtn2').innerHTML = sl;
+  $('sortBtn').innerHTML = sl;
   if(TAB === 'saved'){ renderSaved(all); return; }
   const mine = all.filter(inTab);
   const cmp = S.sort === 'cat' ? ((a,b) => (catOf(a).i - catOf(b).i) || abc(a,b)) : abc;
@@ -1088,7 +1089,7 @@ function pickCat(name, cur){
   };
 }
 function toggleSort(){ S.sort = S.sort === 'cat' ? 'abc' : 'cat'; save(); render(); toast(S.sort === 'cat' ? 'الترتيب: حسب القسم 🎨' : 'الترتيب: أبجدي'); }
-$('sortBtn').onclick = toggleSort; $('sortBtn2').onclick = toggleSort;
+$('sortBtn').onclick = toggleSort;
 function rename(id, name, q){
   const ex = S.items[id]; if(!ex) return;
   const it = {...ex, n:name, q, t:Date.now()};
@@ -1149,6 +1150,7 @@ function updateCur(){
   const src = {day:'cntDay', long:'cntLong', saved:'cntSaved'}[TAB];
   $('curTab').innerHTML = names[TAB] + '&zwnj; <span class="cnt">' + $(src).textContent + '</span>';
   $('curTab').classList.toggle('away', TAB !== 'day');
+  $('tabsBox').classList.toggle('away', TAB !== 'day');
   $('curTab').classList.toggle('on', TAB === 'day');
   const nl = +$('cntLong').textContent || 0;
   $('mBadge').textContent = nl; $('mBadge').style.display = nl ? 'block' : 'none';
