@@ -29,7 +29,13 @@
   .logo{width:38px;height:38px;border-radius:11px}
   h1{margin:0;font-size:24px;font-weight:800;letter-spacing:0}
   .ttl{display:flex;flex-direction:column;line-height:1.05}
-  .ver{font-size:11px;color:var(--soft);font-weight:600;white-space:nowrap;margin-top:2px}
+  .ver{font-size:12px;color:var(--soft);font-weight:700;white-space:nowrap;margin-inline-start:4px;vertical-align:middle}
+  .sig{font-size:10.5px;color:#9a9a9a;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:start}
+  .rem{display:none;align-items:center;gap:8px;background:#d62b2b;color:#fff;border-radius:14px;padding:10px 12px;margin-top:10px;
+    font-size:15px;font-weight:700;cursor:pointer;animation:remBlink 1.3s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
+  .rem .rtxt{flex:1;text-align:start}
+  .rem .rx{border:0;background:#ffffff33;color:#fff;font:inherit;font-size:13px;font-weight:600;padding:6px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
+  @keyframes remBlink{0%,100%{box-shadow:0 0 0 0 #d62b2b66;opacity:1}50%{box-shadow:0 0 0 7px #d62b2b00;opacity:.82}}
   .sp{flex:1}
   .who{border:0;background:var(--card);border:1px solid var(--line);border-radius:999px;
     padding:6px 12px;font:inherit;font-size:13px;color:var(--ink);display:flex;align-items:center;gap:7px}
@@ -160,10 +166,11 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="rem" id="remBar"><span class="rtxt">📣 لم تُخبر أهل البيت بعد — اضغط للإرسال</span><button type="button" class="rx" id="remX">إلغاء التنبيه</button></div>
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي</h1><span class="ver">الإصدار&nbsp;16</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V17</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -215,7 +222,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 16;
+const VERSION = 17;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -654,6 +661,7 @@ function addItem(name, q, forceL){
   const it = old ? {...old, n:name, q, s:0, b:'', p:'', a:S.me, L, c:now, t:now}
                  : {id: rid(7), n:name, q, s:0, d:0, a:S.me, b:'', L, c:now, t:now, g: (S.counts[k] && S.counts[k].g) || guessCat(name)};
   bump(name);
+  noteAdd();
   S.items[it.id] = it; save(); render([it.id]); sendOp(it);
 }
 function isPrev(it){ return !it.d && !it.s && !it.L && dayKey(added(it)) !== dayKey(Date.now()); }
@@ -731,6 +739,7 @@ function row(it, isNew){
 }
 function render(newIds){
   newIds = newIds || [];
+  renderRem();
   const all = Object.values(S.items).filter(it=>!it.d);
   $('cntDay').textContent = all.filter(it=>!it.s && !isLong(it)).length;
   $('cntLong').textContent = all.filter(it=>!it.s && isLong(it)).length;
@@ -886,7 +895,7 @@ function updateSel(){
   const q = $('qin').value.replace(/\s+/g,' ').trim(), now = Date.now();
   if(ex.s){
     const it = {...ex, q, s:0, b:'', p:'', a:S.me, L: TAB === 'long' ? 1 : 0, c:now, t:now};
-    bump(it.n); S.items[ex.id] = it; save(); render([it.id]); sendOp(it); toast('أُعيد إلى ' + tabName(it));
+    bump(it.n); noteAdd(); S.items[ex.id] = it; save(); render([it.id]); sendOp(it); toast('أُعيد إلى ' + tabName(it));
   } else if(q !== (ex.q||'')){
     const it = {...ex, q, t:now}; S.items[ex.id] = it; save(); render(); sendOp(it);
     if(inTab(it)) flash(it.id, 'حُدّثت الكمية'); else toast('حُدّثت الكمية في ' + tabName(it));
@@ -1027,6 +1036,7 @@ function mainMenu(){
     ${inst}
     <button class="act" data-a="share"><span class="ic">📤</span>أرسل الرابط لأهل البيت</button>
     <button class="act" data-a="phones"><span class="ic">👨‍👩‍👧</span>أهل البيت</button>
+    <button class="act" data-a="remto"><span class="ic">📣</span>لمن أرسل تذكير الواتساب؟</button>
     <button class="act" data-a="tone"><span class="ic">🎵</span>نغمة جرسي <span style="font-size:13px;color:var(--soft);margin-inline-start:auto">${(TONES[S.tone||'door']).n}</span></button>
     <button class="act" data-a="settings"><span class="ic">✏️</span>تغيير اسمي</button></div>
     <p style="margin:10px 6px 0;font-size:12px">إصدار ${VERSION}</p>`);
@@ -1037,6 +1047,7 @@ function mainMenu(){
     if(a.dataset.a === 'settings'){ closeSheet(); askName(); }
     if(a.dataset.a === 'phones'){ phonesMenu(); }
     if(a.dataset.a === 'tone'){ toneMenu(); }
+    if(a.dataset.a === 'remto'){ remToSheet(false); }
   };
 }
 $('menuBtn').onclick = mainMenu;
@@ -1052,6 +1063,55 @@ async function install(){
        <p style="margin:8px 0 0;font-size:13px">ستجد أيقونة «مقاضي» بين تطبيقاتك وتفتح بلا شريط المتصفح.</p>`);
 }
 
+/* ===== تذكير الواتساب بعد أول غرض في الجلسة ===== */
+const SESSION_GAP = 3600e3;   // ساعة بلا إضافة = جلسة جديدة
+const REMIND_GAP  = 1800e3;   // نصف ساعة بعد آخر إضافة
+const SHOP_WINDOW = 600e3;    // أحد الأفراد نشط خلال 10 دقائق = في حالة تسوق
+const REM_MSG = '🛒 أضفت مقاضي، شوفوها في مقاضي';
+function someoneShopping(){
+  const now = Date.now(), seen = S.members || {};
+  return Object.keys(seen).some(n => n !== S.me && now - (seen[n] || 0) < SHOP_WINDOW);
+}
+function noteAdd(){
+  const now = Date.now();
+  if(!S.sessAdd || now - S.sessAdd > SESSION_GAP){ S.remOn = true; S.remCancelled = false; S.remAsk = false; }
+  else if(S.remCancelled && (someoneShopping() || now - (S.lastAdd || 0) > REMIND_GAP)){ S.remOn = true; S.remCancelled = false; }
+  S.sessAdd = now; S.lastAdd = now;
+  save();
+}
+function renderRem(){ const b = $('remBar'); if(b) b.style.display = S.remOn ? 'flex' : 'none'; }
+function remToSheet(thenSend){
+  const opts = [''].concat(members()).map(n => `<button type="button" class="act" data-rto="${esc(n)}"><span class="ic">${n ? '👤' : '👨‍👩‍👧'}</span>${n ? esc(n) : 'الجميع (قروب العائلة)'}${ZW}</button>`).join('');
+  sheet('لمن نرسل التذكير؟', `<p style="margin:0 0 6px;font-size:14px;color:var(--soft)">يُحفظ اختيارك، ويمكن تغييره من القائمة ⋮</p><div class="acts">${opts}</div>`);
+  $('actBody').onclick = e => {
+    const b = e.target.closest('[data-rto]'); if(!b) return;
+    S.remTo = b.dataset.rto; S.remSet = true; save();
+    closeSheet();
+    if(thenSend) sendRem(); else toast('سيُرسل التذكير إلى: ' + (S.remTo || 'الجميع'));
+  };
+}
+function sendRem(){
+  if(!S.remSet){ remToSheet(true); return; }
+  const num = S.remTo ? waNum((S.phones || {})[S.remTo] || '') : '';
+  S.remAsk = true; save();
+  closeSheet();
+  location.href = (num ? 'https://wa.me/' + num : 'https://wa.me/') + '?text=' + encodeURIComponent(REM_MSG + '\n' + appLink());
+}
+function askSent(){
+  if(!S.me || !S.remAsk || !S.remOn) return;
+  sheet('هل أرسلت لأهل البيت؟', `<p style="margin:0 0 4px">إذا أرسلت الرسالة اضغط «نعم أرسلت»، وإلا أرسلها الآن.</p>
+    <div class="acts"><button class="act" data-s="yes"><span class="ic">✅</span>نعم أرسلت</button><button class="act" data-s="now"><span class="ic">📣</span>أرسل الآن</button></div>`);
+  $('actCancel').textContent = 'لاحقاً';
+  $('actBody').onclick = e => {
+    const b = e.target.closest('[data-s]'); if(!b) return;
+    if(b.dataset.s === 'yes'){ S.remOn = false; S.remAsk = false; save(); renderRem(); closeSheet(); toast('تم تسجيل الإرسال'); }
+    else { closeSheet(); sendRem(); }
+  };
+}
+$('remBar').onclick = e => { if(e.target.closest('.rx')) return; sendRem(); };
+$('remX').onclick = e => { e.stopPropagation(); S.remOn = false; S.remCancelled = true; S.remAsk = false; save(); renderRem(); toast('أُلغي التنبيه'); };
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') setTimeout(askSent, 700); });
+
 /* البدء */
 (async () => {
   const m = location.hash.match(/k=([a-z0-9-]+)/i);
@@ -1061,6 +1121,7 @@ async function install(){
   // يبقى الرمز في الرابط ليحتفظ به الآيفون عند الإضافة للشاشة الرئيسية
   if(!m || c !== S.code) history.replaceState(null, '', location.pathname + '#k=' + S.code);
   showName(); render();
+  setTimeout(askSent, 1500);
   await setupKey(S.code); connect();
   if(!S.me) askName();
 })();
