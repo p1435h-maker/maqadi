@@ -50,8 +50,10 @@
   .pbtn{flex:none;width:46px;align-self:stretch;border:0;border-radius:11px;background:var(--green);color:#fff;font:inherit;font-size:26px;font-weight:700;line-height:1;padding:0;cursor:pointer}
   .pbtn.mtog{width:38px;background:transparent;color:var(--soft);font-size:22px;letter-spacing:1px}
   .pbtn.mtog.on{color:var(--green)}
-  .tabs2{display:none;gap:3px;margin-top:8px;background:#ebe6da;padding:4px;border-radius:14px}
-  .tabs2.show{display:flex}
+  .pbtn.mtog{position:relative}
+  .mbadge{position:absolute;top:-5px;inset-inline-end:-5px;min-width:18px;height:18px;border-radius:9px;background:#d62b2b;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;padding:0 5px;display:none;box-shadow:0 0 0 2px var(--bg,#f4f2ec)}
+  .tab.away{background:#f0892b !important;color:#fff !important;box-shadow:0 2px 8px #f0892b55}
+  .tab.away .cnt{background:#ffffff40 !important;color:#fff !important}
   .tabs .sbtn{flex:none;width:46px;align-self:stretch;height:auto;border-radius:11px;font-size:14px !important;padding:0}
   .tabs .sbtn small{font-size:9.5px}
   .sbtn{border:1.5px solid var(--line) !important;background:var(--card) !important;color:var(--ink) !important;font:inherit !important;font-size:15px !important;font-weight:800;width:56px;border-radius:16px;cursor:pointer;display:grid;place-items:center;line-height:1.1;padding:0}
@@ -177,19 +179,20 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V20</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V22</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
       <button class="hmore" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
     </div>
     <div class="tabs">
-      <button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯</button>
-      <button class="tab on" data-tab="day">مقاضي اليوم&zwnj; <span class="cnt" id="cntDay">0</span><span class="newdot" id="newDay"></span></button>
+      <button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯<span class="mbadge" id="mBadge"></span></button>
+      <button class="tab on" id="curTab" aria-label="اللسان الحالي"></button>
       <button type="button" class="pbtn" id="openAdd" aria-label="إضافة">+</button>
       <button type="button" class="sbtn" id="sortBtn" aria-label="فرز"></button>
     </div>
-    <div class="tabs2" id="tabs2">
+    <div id="tabStore" hidden>
+      <button class="tab on" data-tab="day">مقاضي اليوم&zwnj; <span class="cnt" id="cntDay">0</span><span class="newdot" id="newDay"></span></button>
       <button class="tab" data-tab="long">مقاضي طويلة&zwnj; <span class="cnt" id="cntLong">0</span><span class="newdot" id="newLong"></span></button>
       <button class="tab" data-tab="saved">المحفوظات&zwnj; <span class="cnt" id="cntSaved">0</span></button>
     </div>
@@ -233,7 +236,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 20;
+const VERSION = 22;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -763,6 +766,7 @@ function render(newIds){
   $('newLong').textContent = nl || ''; $('newLong').style.display = nl ? '' : 'none';
   scheduleSeen();
   $('cntSaved').textContent = Object.keys(S.counts).length;
+  updateCur();
   const sl = S.sort === 'cat' ? '🎨<small>فرز</small>' : 'az<small>فرز</small>';
   $('sortBtn').innerHTML = sl; $('sortBtn2').innerHTML = sl;
   if(TAB === 'saved'){ renderSaved(all); return; }
@@ -996,7 +1000,7 @@ if(/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone) $('iosHint').st
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ===== اللسانان ===== */
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+document.querySelectorAll('#tabStore .tab').forEach(b => b.onclick = () => {
   TAB = b.dataset.tab;
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
   $('inp').placeholder = TAB === 'long' ? 'أضف للمقاضي الطويلة…' : 'أضف لمقاضي اليوم…';
@@ -1009,15 +1013,16 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
 
 function switchTo(t){ document.querySelector('.tab[data-tab="' + t + '"]').click(); }
 $('moreTog').onclick = () => {
-  const t = $('tabs2'), v = !t.classList.contains('show');
-  t.classList.toggle('show', v); $('moreTog').classList.toggle('on', v);
-  if(!v && TAB !== 'day') switchTo('day');
+  const cur = TAB;
+  const opts = [['day','📅','مقاضي اليوم'],['long','📋','مقاضي طويلة'],['saved','🗂️','المحفوظات']];
+  sheet('عرض القائمة', `<div class="acts">${opts.map(([t,ic,n]) => `<button class="act" data-t="${t}"><span class="ic">${ic}</span>${n}${cur===t ? '<span style="margin-inline-start:auto;color:var(--green);font-weight:800">✓</span>' : ''}</button>`).join('')}</div>`);
+  $('actBody').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; closeSheet(); switchTo(b.dataset.t); };
 };
 let HIDDEN_AT = 0;
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'hidden'){ HIDDEN_AT = Date.now(); return; }
   if(HIDDEN_AT && Date.now() - HIDDEN_AT > 5 * 60e3){
-    HIDDEN_AT = 0; $('tabs2').classList.remove('show'); $('moreTog').classList.remove('on');
+    HIDDEN_AT = 0;
     if(TAB !== 'day') switchTo('day');
     if(ADD_OPEN) setAddOpen(false);
   }
@@ -1135,6 +1140,16 @@ function noteAdd(){
   S.sessAdd = now; S.lastAdd = now;
   save();
 }
+function updateCur(){
+  const names = {day:'مقاضي اليوم', long:'مقاضي طويلة', saved:'المحفوظات'};
+  const src = {day:'cntDay', long:'cntLong', saved:'cntSaved'}[TAB];
+  $('curTab').innerHTML = names[TAB] + '&zwnj; <span class="cnt">' + $(src).textContent + '</span>';
+  $('curTab').classList.toggle('away', TAB !== 'day');
+  $('curTab').classList.toggle('on', TAB === 'day');
+  const nl = +$('cntLong').textContent || 0;
+  $('mBadge').textContent = nl; $('mBadge').style.display = nl ? 'block' : 'none';
+}
+$('curTab').onclick = () => { if(TAB !== 'day') switchTo('day'); };
 function renderRem(){ const b = $('remBar'); if(b) b.style.display = S.remOn ? 'flex' : 'none'; }
 function remToSheet(thenSend){
   const opts = [''].concat(members()).map(n => `<button type="button" class="act" data-rto="${esc(n)}"><span class="ic">${n ? '👤' : '👨‍👩‍👧'}</span>${n ? esc(n) : 'الجميع (قروب العائلة)'}${ZW}</button>`).join('');
