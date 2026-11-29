@@ -43,11 +43,16 @@
   .dot{width:8px;height:8px;border-radius:50%;background:#bbb;transition:.3s}
   .dot.on{background:#2fb37a;box-shadow:0 0 0 3px #2fb37a22}
 
-  .add{margin-top:12px;display:grid;grid-template-columns:1fr 56px;gap:8px}
+  .add{margin-top:10px;display:grid;grid-template-columns:1fr;gap:8px}
   .add #inp{grid-column:1;grid-row:1}
   .add #qin{grid-column:1;grid-row:2}
-  .add #addBtn{grid-column:2;grid-row:2}
-  .add #sortBtn{grid-column:2;grid-row:1}
+  .add .catb{grid-column:1;grid-row:3;width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:700;padding:12px 16px;border-radius:16px;text-align:start;cursor:pointer}
+  .pbtn{flex:none;width:46px;align-self:stretch;border:0;border-radius:11px;background:var(--green);color:#fff;font:inherit;font-size:26px;font-weight:700;line-height:1;padding:0;cursor:pointer}
+  .pbtn.mtog{width:38px;background:transparent;color:var(--soft);font-size:22px;letter-spacing:1px}
+  .pbtn.mtog.on{color:var(--green)}
+  .tabs2{display:none;gap:3px;margin-top:8px;background:#ebe6da;padding:4px;border-radius:14px}
+  .tabs2.show{display:flex}
+  .lhead{display:flex;justify-content:flex-end;margin-top:12px}
   .sbtn{border:1.5px solid var(--line) !important;background:var(--card) !important;color:var(--ink) !important;font:inherit !important;font-size:15px !important;font-weight:800;width:56px;border-radius:16px;cursor:pointer;display:grid;place-items:center;line-height:1.1;padding:0}
   .sbtn small{display:block;font-size:10px;font-weight:600;color:var(--soft)}
   .find{gap:8px}
@@ -171,7 +176,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V18</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V19</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -179,14 +184,17 @@
     </div>
     <div class="tabs">
       <button class="tab on" data-tab="day">مقاضي اليوم&zwnj; <span class="cnt" id="cntDay">0</span><span class="newdot" id="newDay"></span></button>
+      <button type="button" class="pbtn" id="openAdd" aria-label="إضافة">+</button>
+      <button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯</button>
+    </div>
+    <div class="tabs2" id="tabs2">
       <button class="tab" data-tab="long">مقاضي طويلة&zwnj; <span class="cnt" id="cntLong">0</span><span class="newdot" id="newLong"></span></button>
       <button class="tab" data-tab="saved">المحفوظات&zwnj; <span class="cnt" id="cntSaved">0</span></button>
     </div>
-    <form class="add" id="addForm" autocomplete="off">
+    <form class="add" id="addForm" autocomplete="off" style="display:none">
       <input id="inp" placeholder="أضف لمقاضي اليوم…" enterkeyhint="next" autocomplete="off">
       <input id="qin" class="qin" placeholder="الكمية والملاحظة (اختياري)" enterkeyhint="done" autocomplete="off" maxlength="60">
-      <button type="button" class="sbtn" id="sortBtn" aria-label="الترتيب"></button>
-      <button type="submit" aria-label="إضافة" id="addBtn">+</button>
+      <button type="button" class="catb" id="catBtn" aria-label="القسم"></button>
     </form>
     <div class="find" id="findBox"><input id="findInp" placeholder="ابحث في المحفوظات…" autocomplete="off"><button type="button" class="sbtn" id="sortBtn2" aria-label="الترتيب"></button></div>
     <div class="selhint" id="selHint"></div>
@@ -195,6 +203,7 @@
     <div class="hint" id="iosHint">للتثبيت على آيفون: اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية».</div>
   </header>
 
+  <div class="lhead"><button type="button" class="sbtn" id="sortBtn" aria-label="الترتيب"></button></div>
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
 </div>
@@ -223,7 +232,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 18;
+const VERSION = 19;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -643,7 +652,7 @@ const added = it => it.c || it.t;
 const abc = (a,b) => norm(a.n).localeCompare(norm(b.n), 'ar');
 function activeByName(k){ return Object.values(S.items).find(it=>!it.d && inTab(it) && norm(it.n)===k); }
 const tabName = it => it.L ? 'المقاضي الطويلة' : 'مقاضي اليوم';
-function addItem(name, q, forceL){
+function addItem(name, q, forceL, g){
   name = name.replace(/\s+/g,' ').trim(); if(!name) return;
   q = (q||'').replace(/\s+/g,' ').trim();
   const k = norm(name), now = Date.now();
@@ -661,7 +670,9 @@ function addItem(name, q, forceL){
   const old = same[0];                         // مشطوب سابقاً: يعود بدل التكرار
   const it = old ? {...old, n:name, q, s:0, b:'', p:'', a:S.me, L, c:now, t:now}
                  : {id: rid(7), n:name, q, s:0, d:0, a:S.me, b:'', L, c:now, t:now, g: (S.counts[k] && S.counts[k].g) || guessCat(name)};
+  if(g) it.g = g;
   bump(name);
+  if(g && S.counts[k]) S.counts[k].g = g;
   noteAdd();
   S.items[it.id] = it; save(); render([it.id]); sendOp(it);
 }
@@ -855,7 +866,7 @@ let SEL = null;     // غرض موجود اختير من البحث لتعديل
 function setSel(id){
   SEL = id || null;
   const it = SEL && S.items[SEL];
-  $('addBtn').textContent = it ? '✓' : '+';
+  paintAdd();
   const h = $('selHint');
   if(it){
     h.innerHTML = `<button type="button" id="selX">إلغاء</button>${it.s ? 'مشطوب — اضغط ✓ لإرجاعه للقائمة' : 'موجود في ' + tabName(it) + ' — عدّل الكمية واضغط ✓'}`;
@@ -902,12 +913,38 @@ function updateSel(){
     if(inTab(it)) flash(it.id, 'حُدّثت الكمية'); else toast('حُدّثت الكمية في ' + tabName(it));
   }
 }
-$('addForm').addEventListener('submit', e => {
-  e.preventDefault();
+let ADD_OPEN = false, PEND_CAT = null;
+function paintAdd(){ $('openAdd').textContent = (ADD_OPEN || SEL) ? '✓' : '+'; }
+function paintCat(){ const c = catOf({n: $('inp').value, g: PEND_CAT}); $('catBtn').textContent = c.e + ' ' + c.n + '  ▾'; }
+function setAddOpen(v){
+  ADD_OPEN = v; $('addForm').style.display = v ? 'grid' : 'none';
+  if(v){ paintCat(); paintAdd(); setTimeout(() => $('inp').focus(), 60); }
+  else { PEND_CAT = null; setSel(null); $('inp').value = ''; $('qin').value = ''; $('sugg').innerHTML = ''; paintAdd(); }
+}
+function submitAdd(){
   if(!$('inp').value.trim()){ $('inp').focus(); return; }
-  if(SEL) updateSel(); else addItem($('inp').value, $('qin').value);
-  $('inp').value = ''; $('qin').value = ''; suggest(); $('inp').focus();
-});
+  if(SEL) updateSel(); else addItem($('inp').value, $('qin').value, undefined, PEND_CAT);
+  setAddOpen(false);
+}
+$('addForm').addEventListener('submit', e => { e.preventDefault(); submitAdd(); });
+$('openAdd').onclick = () => {
+  if(!ADD_OPEN) return setAddOpen(true);
+  if($('inp').value.trim() || SEL) submitAdd(); else setAddOpen(false);
+};
+$('inp').addEventListener('input', paintCat);
+$('catBtn').onclick = newCatSheet;
+function newCatSheet(){
+  const name = $('inp').value.trim() || 'الغرض';
+  const cur = catOf({n: $('inp').value, g: PEND_CAT}).id;
+  const B = c => `<button class="cbtn ${c.id===cur?'on':''}" data-c="${c.id}" style="--cc:${c.c}">${c.e} ${c.n}${ZW}</button>`;
+  sheet('قسم «' + name + '»', `<div class="cgrid">${catList(0).map(B).join('')}</div>
+    <div class="csep">غير يومية</div>
+    <div class="cgrid">${catList(1).map(B).join('')}</div>`);
+  $('actBody').onclick = e => {
+    const b = e.target.closest('[data-c]'); if(!b) return;
+    PEND_CAT = b.dataset.c; paintCat(); closeSheet();
+  };
+}
 
 /* رسالة صغيرة مع تراجع */
 let toastTimer = null, toastUndo = null;
@@ -963,9 +1000,26 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
   $('inp').placeholder = TAB === 'long' ? 'أضف للمقاضي الطويلة…' : 'أضف لمقاضي اليوم…';
   const sv = TAB === 'saved';
-  $('addForm').style.display = sv ? 'none' : ''; $('findBox').style.display = sv ? 'flex' : 'none';
+  $('openAdd').style.display = sv ? 'none' : ''; if(sv && ADD_OPEN) setAddOpen(false);
+  $('findBox').style.display = sv ? 'flex' : 'none';
   $('sugg').innerHTML = ''; if(!sv) $('findInp').value = '';
   setSel(null); render(); window.scrollTo({top:0});
+});
+
+function switchTo(t){ document.querySelector('.tab[data-tab="' + t + '"]').click(); }
+$('moreTog').onclick = () => {
+  const t = $('tabs2'), v = !t.classList.contains('show');
+  t.classList.toggle('show', v); $('moreTog').classList.toggle('on', v);
+  if(!v && TAB !== 'day') switchTo('day');
+};
+let HIDDEN_AT = 0;
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'hidden'){ HIDDEN_AT = Date.now(); return; }
+  if(HIDDEN_AT && Date.now() - HIDDEN_AT > 5 * 60e3){
+    HIDDEN_AT = 0; $('tabs2').classList.remove('show'); $('moreTog').classList.remove('on');
+    if(TAB !== 'day') switchTo('day');
+    if(ADD_OPEN) setAddOpen(false);
+  }
 });
 
 /* ===== قوائم الثلاث نقاط ===== */
