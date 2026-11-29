@@ -133,7 +133,9 @@
   .done .name{color:var(--done);text-decoration:line-through;font-weight:500}
   .done{background:#faf8f3}
 
-  .tabs{display:flex;gap:3px;margin-top:12px;background:#ebe6da;padding:4px;border-radius:14px}
+  .tabs{display:flex;gap:3px;background:#ebe6da;padding:4px;border-radius:14px;flex:1;min-width:0}
+  .trow{display:flex;gap:6px;align-items:stretch;margin-top:12px}
+  .mbox{display:flex;background:#ebe6da;padding:4px;border-radius:14px}
   .tab{flex:1 1 0;min-width:0;border:0;background:none;font:inherit;font-size:clamp(12.5px,3.6vw,15px);white-space:nowrap;letter-spacing:-.2px;font-weight:700;color:var(--soft);padding:10px 3px;border-radius:11px;cursor:pointer;display:flex;gap:4px;justify-content:center;align-items:center}
   .tab{position:relative}
   .newdot{position:absolute;top:-5px;left:4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#e5533d;color:#fff;font-size:10.5px;font-weight:800;line-height:17px;text-align:center;box-shadow:0 0 0 2px var(--bg)}
@@ -179,17 +181,19 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V23</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V24</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
       <button class="hmore" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
     </div>
-    <div class="tabs">
-      <button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯<span class="mbadge" id="mBadge"></span></button>
+    <div class="trow">
+      <div class="mbox"><button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯<span class="mbadge" id="mBadge"></span></button></div>
+      <div class="tabs">
       <button class="tab on" id="curTab" aria-label="اللسان الحالي"></button>
       <button type="button" class="pbtn" id="openAdd" aria-label="إضافة">+</button>
       <button type="button" class="sbtn" id="sortBtn" aria-label="فرز"></button>
+    </div>
     </div>
     <div id="tabStore" hidden>
       <button class="tab on" data-tab="day">مقاضي اليوم&zwnj; <span class="cnt" id="cntDay">0</span><span class="newdot" id="newDay"></span></button>
@@ -236,7 +240,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 23;
+const VERSION = 24;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
