@@ -183,7 +183,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V26</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V27</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -242,7 +242,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 26;
+const VERSION = 27;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -845,11 +845,13 @@ function savedMenu(k){
     <div class="acts">
       <button class="act" data-a="day"><span class="ic">📅</span>${o && !o.L ? 'حفظ الكمية' : 'أضف لمقاضي اليوم'}</button>
       <button class="act" data-a="long"><span class="ic">📋</span>${o && o.L ? 'حفظ الكمية' : 'أضف للمقاضي الطويلة'}</button>
+      <button class="act" data-a="rename"><span class="ic">✏️</span>تعديل الاسم</button>
       <button class="act" data-a="cat"><span class="ic">🎨</span>تغيير القسم&zwnj; <span style="color:${catOf(v).c};font-size:14px;margin-inline-start:auto">${catOf(v).e} ${catOf(v).n}</span></button>
       <button class="act red" data-a="forget"><span class="ic">🗑️</span>حذف من المحفوظات</button></div>`);
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-a]'); if(!a) return;
     if(a.dataset.a === 'cat'){ pickCat(v.n, catOf(v).id); return; }
+    if(a.dataset.a === 'rename'){ renameSheet(k); return; }
     const q = $('savQ').value;
     if(a.dataset.a === 'forget'){ closeSheet(); delete S.counts[k]; save(); render(); publish({v:VERSION, k:'hdel', dev:S.dev, key:k}); toast('حُذف من المحفوظات'); return; }
     const L = a.dataset.a === 'long' ? 1 : 0;
@@ -857,6 +859,31 @@ function savedMenu(k){
     if(o && o.L !== L && !!o.L !== !!L){ const it = {...o, L, q: q.trim(), c: L ? added(o) : Date.now(), t: Date.now()}; S.items[o.id] = it; save(); render(); sendOp(it); toast('نُقل إلى ' + tabName(it)); return; }
     addItem(v.n, q, L); if(!o) toast('أُضيف إلى ' + (L ? 'المقاضي الطويلة' : 'مقاضي اليوم'));
   };
+}
+function renameSheet(k){
+  const v = S.counts[k]; if(!v) return;
+  sheet('تعديل الاسم', `<label class="lbl">الاسم الجديد</label><input id="newName" class="fld" maxlength="30" value="${esc(v.n)}">
+    <button class="btn" id="renSave">حفظ الاسم</button>`);
+  $('actCancel').textContent = 'إلغاء';
+  setTimeout(() => { const i = $('newName'); if(i){ i.focus(); i.select(); } }, 80);
+  $('renSave').onclick = () => renameSaved(k, $('newName').value);
+}
+function renameSaved(oldK, raw){
+  const name = raw.replace(/\s+/g,' ').trim();
+  if(!name){ toast('اكتب الاسم أولاً'); return; }
+  const v = S.counts[oldK]; if(!v) return;
+  const newK = norm(name), now = Date.now();
+  if(newK === oldK){ S.counts[oldK].n = name; }
+  else{
+    const other = S.counts[newK];
+    S.counts[newK] = {n: name, c: (v.c||0) + (other ? other.c : 0), g: v.g || (other && other.g)};
+    delete S.counts[oldK];
+    publish({v:VERSION, k:'hdel', dev:S.dev, key:oldK});
+  }
+  for(const it of Object.values(S.items)){
+    if(!it.d && norm(it.n) === oldK){ const u = {...it, n: name, t: now}; S.items[it.id] = u; sendOp(u); }
+  }
+  save(); closeSheet(); render(); toast('تم تعديل الاسم');
 }
 $('findInp').addEventListener('input', () => render());
 function flash(id, msg){
