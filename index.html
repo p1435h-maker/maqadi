@@ -183,7 +183,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V27</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V28</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -242,7 +242,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 27;
+const VERSION = 28;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -666,6 +666,7 @@ function addItem(name, q, forceL, g){
   name = name.replace(/\s+/g,' ').trim(); if(!name) return;
   q = (q||'').replace(/\s+/g,' ').trim();
   const k = norm(name), now = Date.now();
+  if(!q && S.counts[k] && S.counts[k].q) q = S.counts[k].q;
   const same = Object.values(S.items).filter(it => !it.d && norm(it.n) === k);
   const open = same.find(it => !it.s);
   if(open){                                   // موجود ولم يُشترَ: لا تكرار — تُحدّث الكمية فقط
@@ -840,50 +841,64 @@ function renderSaved(all){
 function savedMenu(k){
   const v = S.counts[k]; if(!v) return;
   const o = Object.values(S.items).find(it => !it.d && !it.s && norm(it.n) === k);
-  sheet(v.n, `${o ? `<p style="margin:0 0 4px">موجود الآن في ${tabName(o)}${o.q ? ' — ' + esc(o.q) : ''}</p>` : ''}
-    <label class="lbl">الكمية والملاحظة (اختياري)</label><input id="savQ" class="fld" maxlength="60" value="${o ? esc(o.q||'') : ''}">
-    <div class="acts">
-      <button class="act" data-a="day"><span class="ic">📅</span>${o && !o.L ? 'حفظ الكمية' : 'أضف لمقاضي اليوم'}</button>
-      <button class="act" data-a="long"><span class="ic">📋</span>${o && o.L ? 'حفظ الكمية' : 'أضف للمقاضي الطويلة'}</button>
-      <button class="act" data-a="rename"><span class="ic">✏️</span>تعديل الاسم</button>
-      <button class="act" data-a="cat"><span class="ic">🎨</span>تغيير القسم&zwnj; <span style="color:${catOf(v).c};font-size:14px;margin-inline-start:auto">${catOf(v).e} ${catOf(v).n}</span></button>
+  const c = catOf(v);
+  sheet(v.n, `<div class="acts">
+      <button class="act" data-a="day"><span class="ic">📅</span>${o && !o.L ? 'موجود في مقاضي اليوم' : 'أضف لمقاضي اليوم'}</button>
+      <button class="act" data-a="long"><span class="ic">📋</span>${o && o.L ? 'موجود في المقاضي الطويلة' : 'أضف للمقاضي الطويلة'}</button>
+      <button class="act" data-a="edit"><span class="ic">✏️</span>تعديل</button>
       <button class="act red" data-a="forget"><span class="ic">🗑️</span>حذف من المحفوظات</button></div>`);
+  $('actTitle').innerHTML = `${esc(v.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-a]'); if(!a) return;
-    if(a.dataset.a === 'cat'){ pickCat(v.n, catOf(v).id); return; }
-    if(a.dataset.a === 'rename'){ renameSheet(k); return; }
-    const q = $('savQ').value;
-    if(a.dataset.a === 'forget'){ closeSheet(); delete S.counts[k]; save(); render(); publish({v:VERSION, k:'hdel', dev:S.dev, key:k}); toast('حُذف من المحفوظات'); return; }
-    const L = a.dataset.a === 'long' ? 1 : 0;
+    const act = a.dataset.a;
+    if(act === 'edit'){ editSheet(k, c.id, v.n, v.q || ''); return; }
+    if(act === 'forget'){ closeSheet(); delete S.counts[k]; save(); render(); publish({v:VERSION, k:'hdel', dev:S.dev, key:k}); toast('حُذف من المحفوظات'); return; }
+    const L = act === 'long' ? 1 : 0;
     closeSheet();
-    if(o && o.L !== L && !!o.L !== !!L){ const it = {...o, L, q: q.trim(), c: L ? added(o) : Date.now(), t: Date.now()}; S.items[o.id] = it; save(); render(); sendOp(it); toast('نُقل إلى ' + tabName(it)); return; }
-    addItem(v.n, q, L); if(!o) toast('أُضيف إلى ' + (L ? 'المقاضي الطويلة' : 'مقاضي اليوم'));
+    if(o && !!o.L === !!L){ toast('موجود في ' + tabName(o)); return; }
+    if(o){ const it = {...o, L, c: L ? added(o) : Date.now(), t: Date.now()}; S.items[o.id] = it; save(); render(); sendOp(it); toast('نُقل إلى ' + tabName(it)); return; }
+    addItem(v.n, v.q || '', L);
+    toast('أُضيف إلى ' + (L ? 'المقاضي الطويلة' : 'مقاضي اليوم'));
   };
 }
-function renameSheet(k){
+function editSheet(k, cat, name, q){
   const v = S.counts[k]; if(!v) return;
-  sheet('تعديل الاسم', `<label class="lbl">الاسم الجديد</label><input id="newName" class="fld" maxlength="30" value="${esc(v.n)}">
-    <button class="btn" id="renSave">حفظ الاسم</button>`);
+  const c = CAT[cat] || catOf(v);
+  sheet('تعديل', `<label class="lbl">الاسم</label><input id="edName" class="fld" maxlength="30" value="${esc(name)}">
+    <label class="lbl">الكمية والملاحظة</label><input id="edQ" class="fld" maxlength="60" value="${esc(q)}">
+    <label class="lbl">القسم</label>
+    <button type="button" class="act" id="edCat" style="margin-top:0"><span class="ic">${c.e}</span>${c.n}<span style="margin-inline-start:auto;color:var(--soft);font-size:13px">تغيير ▾</span></button>
+    <button class="btn" id="edSave">💾 حفظ</button>`);
   $('actCancel').textContent = 'إلغاء';
-  setTimeout(() => { const i = $('newName'); if(i){ i.focus(); i.select(); } }, 80);
-  $('renSave').onclick = () => renameSaved(k, $('newName').value);
+  $('edCat').onclick = () => {
+    const nm = $('edName').value, qq = $('edQ').value;
+    catSheetFor(nm, cat, id => editSheet(k, id, nm, qq));
+  };
+  $('edSave').onclick = () => saveEdit(k, $('edName').value, $('edQ').value, cat);
 }
-function renameSaved(oldK, raw){
-  const name = raw.replace(/\s+/g,' ').trim();
+function catSheetFor(name, cur, onPick){
+  const B = c => `<button class="cbtn ${c.id===cur?'on':''}" data-c="${c.id}" style="--cc:${c.c}">${c.e} ${c.n}${ZW}</button>`;
+  sheet('قسم «' + name + '»', `<div class="cgrid">${catList(0).map(B).join('')}</div>
+    <div class="csep">غير يومية</div>
+    <div class="cgrid">${catList(1).map(B).join('')}</div>`);
+  $('actBody').onclick = e => { const b = e.target.closest('[data-c]'); if(!b) return; onPick(b.dataset.c); };
+}
+function saveEdit(oldK, rawName, rawQ, cat){
+  const name = rawName.replace(/\s+/g,' ').trim();
   if(!name){ toast('اكتب الاسم أولاً'); return; }
   const v = S.counts[oldK]; if(!v) return;
+  const q = (rawQ || '').replace(/\s+/g,' ').trim();
   const newK = norm(name), now = Date.now();
-  if(newK === oldK){ S.counts[oldK].n = name; }
-  else{
+  if(newK !== oldK){
     const other = S.counts[newK];
-    S.counts[newK] = {n: name, c: (v.c||0) + (other ? other.c : 0), g: v.g || (other && other.g)};
+    S.counts[newK] = {n: name, c: (v.c||0) + (other ? other.c : 0), g: cat, q};
     delete S.counts[oldK];
     publish({v:VERSION, k:'hdel', dev:S.dev, key:oldK});
-  }
+  } else S.counts[oldK] = {...v, n: name, q, g: cat};
   for(const it of Object.values(S.items)){
-    if(!it.d && norm(it.n) === oldK){ const u = {...it, n: name, t: now}; S.items[it.id] = u; sendOp(u); }
+    if(!it.d && norm(it.n) === oldK){ const u = {...it, n: name, q, g: cat, t: now}; S.items[it.id] = u; sendOp(u); }
   }
-  save(); closeSheet(); render(); toast('تم تعديل الاسم');
+  save(); closeSheet(); render(); toast('تم الحفظ');
 }
 $('findInp').addEventListener('input', () => render());
 function flash(id, msg){
@@ -912,6 +927,23 @@ function setSel(id){
     $('selX').onclick = () => { setSel(null); $('inp').value = ''; $('qin').value = ''; suggest(); $('inp').focus(); };
   } else h.style.display = 'none';
 }
+function lev(a,b){
+  let prev = Array.from({length: b.length+1}, (_,j) => j);
+  for(let i=1;i<=a.length;i++){
+    const cur = [i];
+    for(let j=1;j<=b.length;j++) cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1]===b[j-1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function dualChip(q){       // «دجاجتين» -> دجاجة × ٢ (ويصحح الخطأ البسيط إن وُجد اسم قريب)
+  if(q.length < 5 || !q.endsWith('تين')) return '';
+  const base = q.slice(0,-3) + 'ه';
+  let key = S.counts[base] ? base : null;
+  if(!key) for(const k of Object.keys(S.counts)) if(k.length >= 3 && lev(k, base) <= 1){ key = k; break; }
+  const name = key ? S.counts[key].n : base.slice(0,-1) + 'ة';
+  return `<button type="button" class="chip dual" data-dual="1" data-n="${esc(name)}">${esc(name)} × ٢</button>`;
+}
 function suggest(){
   const q = norm($('inp').value);
   const box = $('sugg');
@@ -925,7 +957,7 @@ function suggest(){
   const hist = Object.entries(S.counts)
     .filter(([k,v]) => (k.startsWith(q) || k.includes(' ' + q)) && !have.has(k))
     .sort((a,b) => (b[1].c - a[1].c) || a[0].localeCompare(b[0], 'ar')).slice(0, 6);
-  box.innerHTML =
+  box.innerHTML = dualChip(q) +
     found.map(it => `<button type="button" class="chip ex" data-id="${it.id}">${esc(it.n)}${ZW}${it.q ? `<span class="cq">${esc(it.q)}</span>` : ''}<span class="tg ${it.L?'l':''}">${it.s ? '✓ مشطوب' : (it.L ? 'طويلة' : 'اليوم')}</span></button>`).join('') +
     hist.map(([k,v]) => `<button type="button" class="chip" data-s="${esc(v.n)}">${esc(v.n)}</button>`).join('');
 }
@@ -933,12 +965,13 @@ $('inp').addEventListener('input', suggest);
 $('sugg').addEventListener('click', e => {
   const c = e.target.closest('.chip'); if(!c) return;
   e.stopPropagation();
+  if(c.dataset.dual){ const nm = c.dataset.n; setAddOpen(false); addItem(nm, '٢'); return; }
   if(c.dataset.id){
     const it = S.items[c.dataset.id]; if(!it) return;
     $('inp').value = it.n; $('qin').value = it.q || ''; setSel(it.id); $('sugg').innerHTML = '';
     $('qin').focus(); $('qin').select(); return;
   }
-  $('inp').value = c.dataset.s; $('sugg').innerHTML = ''; $('qin').focus();
+  $('inp').value = c.dataset.s; $('qin').value = (S.counts[norm(c.dataset.s)] || {}).q || ''; $('sugg').innerHTML = ''; $('qin').focus();
 });
 function updateSel(){
   const ex = S.items[SEL]; setSel(null); if(!ex) return;
