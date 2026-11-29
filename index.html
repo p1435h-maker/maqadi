@@ -52,7 +52,8 @@
   .pbtn.mtog.on{color:var(--green)}
   .tabs2{display:none;gap:3px;margin-top:8px;background:#ebe6da;padding:4px;border-radius:14px}
   .tabs2.show{display:flex}
-  .lhead{display:flex;justify-content:flex-end;margin-top:12px}
+  .tabs .sbtn{flex:none;width:46px;align-self:stretch;height:auto;border-radius:11px;font-size:14px !important;padding:0}
+  .tabs .sbtn small{font-size:9.5px}
   .sbtn{border:1.5px solid var(--line) !important;background:var(--card) !important;color:var(--ink) !important;font:inherit !important;font-size:15px !important;font-weight:800;width:56px;border-radius:16px;cursor:pointer;display:grid;place-items:center;line-height:1.1;padding:0}
   .sbtn small{display:block;font-size:10px;font-weight:600;color:var(--soft)}
   .find{gap:8px}
@@ -176,16 +177,17 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V19</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V20</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
       <button class="hmore" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
     </div>
     <div class="tabs">
+      <button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯</button>
       <button class="tab on" data-tab="day">مقاضي اليوم&zwnj; <span class="cnt" id="cntDay">0</span><span class="newdot" id="newDay"></span></button>
       <button type="button" class="pbtn" id="openAdd" aria-label="إضافة">+</button>
-      <button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯</button>
+      <button type="button" class="sbtn" id="sortBtn" aria-label="فرز"></button>
     </div>
     <div class="tabs2" id="tabs2">
       <button class="tab" data-tab="long">مقاضي طويلة&zwnj; <span class="cnt" id="cntLong">0</span><span class="newdot" id="newLong"></span></button>
@@ -203,7 +205,6 @@
     <div class="hint" id="iosHint">للتثبيت على آيفون: اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية».</div>
   </header>
 
-  <div class="lhead"><button type="button" class="sbtn" id="sortBtn" aria-label="الترتيب"></button></div>
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
 </div>
@@ -232,7 +233,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 19;
+const VERSION = 20;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -762,7 +763,7 @@ function render(newIds){
   $('newLong').textContent = nl || ''; $('newLong').style.display = nl ? '' : 'none';
   scheduleSeen();
   $('cntSaved').textContent = Object.keys(S.counts).length;
-  const sl = S.sort === 'cat' ? '🎨<small>القسم</small>' : 'أ-ي<small>أبجدي</small>';
+  const sl = S.sort === 'cat' ? '🎨<small>فرز</small>' : 'az<small>فرز</small>';
   $('sortBtn').innerHTML = sl; $('sortBtn2').innerHTML = sl;
   if(TAB === 'saved'){ renderSaved(all); return; }
   const mine = all.filter(inTab);
