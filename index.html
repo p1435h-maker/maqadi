@@ -183,7 +183,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V28</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V29</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -242,7 +242,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 28;
+const VERSION = 29;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -749,6 +749,19 @@ function ago(t){
   const h = Math.round(m/60); if(h < 24) return 'قبل ' + h + ' س';
   const d = Math.round(h/24); return d === 1 ? 'أمس' : d === 2 ? 'قبل يومين' : 'قبل ' + d + (d <= 10 ? ' أيام' : ' يوماً');
 }
+/* أيقونات الأغراض: تظهر على يسار الاسم، وإن لم يوجد الغرض هنا تظهر أيقونة قسمه */
+const EMO_LIST = [['طماطم','🍅'],['كاتشب','🍅'],['بصل','🧅'],['ثوم','🧄'],['جزر','🥕'],['فجل','🥕'],['بطاطس','🥔'],['بطاطا','🥔'],['خيار','🥒'],['كوسا','🥒'],['فلفل','🫑'],['باذنجان','🍆'],['خس','🥬'],['ملوخية','🥬'],['سبانخ','🥬'],['جرجير','🥬'],['بقدونس','🌿'],['نعناع','🌿'],['بروكلي','🥦'],['خرشوف','🥦'],['خضار','🥦'],['ذرة','🌽'],['خبز','🍞'],['توست','🍞'],['صمون','🥖'],['حليب','🥛'],['لبن','🥛'],['زبادي','🥛'],['بيض','🥚'],['جبن','🧀'],['زبدة','🧈'],['دجاج','🍗'],['دجاجة','🍗'],['لحم','🥩'],['سمك','🐟'],['تونة','🐟'],['روبيان','🍤'],['أرز','🍚'],['رز','🍚'],['معكرونة','🍝'],['مكرونة','🍝'],['شعيرية','🍜'],['عدس','🫘'],['فول','🫘'],['حمص','🥣'],['سكر','🧂'],['ملح','🧂'],['قهوة','☕'],['شاي','🍵'],['عصير','🧃'],['ماء','💧'],['مياه','💧'],['تفاح','🍎'],['موز','🍌'],['برتقال','🍊'],['عنب','🍇'],['بطيخ','🍉'],['ليمون','🍋'],['فراولة','🍓'],['مانجو','🥭'],['كيوي','🥝'],['كرز','🍒'],['تمر','🌴'],['شوكولاتة','🍫'],['بسكويت','🍪'],['كيك','🍰'],['حلويات','🍬'],['آيس كريم','🍦'],['مشروب غازي','🥤'],['صابون','🧼'],['شامبو','🧴'],['عطر','🧴'],['معجون أسنان','🪥'],['منظف','🧽'],['مناديل','🧻'],['ورق تواليت','🧻'],['مناشف','🧻'],['أكياس زبالة','🗑️'],['بطارية','🔋'],['لوز','🌰'],['جوز','🌰'],['فستق','🥜'],['زيت','🫗'],['طحين','🌾'],['دقيق','🌾'],['شوفان','🌾'],['حبوب','🌾'],['خل','🫙'],['مربى','🍯'],['عسل','🍯'],['تحلية','🍯'],['آيس','🧊'],['ثلج','🧊'],['بيتزا','🍕'],['برجر','🍔'],['دواء','💊'],['شمع','🕯️']];
+const EMO = {};
+for(const [n,e] of EMO_LIST) EMO[norm(n)] = e;
+function emo(n){ const k = norm(n); return EMO[k] || EMO[k.split(' ')[0]] || ''; }
+function nameHTML(n){ const e = emo(n); return esc(n) + (e ? ' ' + e : ''); }
+function addSaved(raw){
+  const name = raw.replace(/\s+/g,' ').trim(); if(!name) return;
+  const k = norm(name);
+  if(!S.counts[k]) S.counts[k] = {n: name, c: 0, g: guessCat(name)};
+  $('findInp').value = ''; save(); render();
+  toast('أُضيف «' + name + '» إلى المحفوظات — اضغط عليه لإضافته للقائمة');
+}
 function row(it, isNew){
   const meta = it.s ? (it.b ? 'اشتراه ' + esc(it.b) : 'تم شراؤه') + ' · ' + ago(it.t)
                     : it.p ? 'نقله ' + esc(it.p) + ' لليوم · ' + ago(added(it))
@@ -757,7 +770,7 @@ function row(it, isNew){
   const fr = !it.s && S.fresh && S.fresh[it.id];
   return `<div class="item ${it.s?'done':''} ${isNew?'new':''} ${fr?'fresh':''}" data-id="${it.id}" style="--cc:${cat.c}">
     <div class="box">${CHECK}</div>
-    <div class="txt"><div class="name">${fr ? '<span class="newtag">جديد</span>' : ''}${esc(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
+    <div class="txt"><div class="name">${fr ? '<span class="newtag">جديد</span>' : ''}${nameHTML(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
     <button class="more" data-more="${it.id}" aria-label="خيارات">${DOTS}</button></div>`;
 }
 function render(newIds){
@@ -828,14 +841,16 @@ function renderSaved(all){
   const open = {}; for(const it of all) if(!it.s) open[norm(it.n)] = it;
   const list = Object.entries(S.counts).filter(([k]) => !q || k.includes(q))
     .sort((a,b) => (S.sort === 'cat' ? catOf(a[1]).i - catOf(b[1]).i : 0) || a[0].localeCompare(b[0], 'ar'));
-  $('active').innerHTML = list.length ? list.map(([k,v]) => {
+  const qRaw = $('findInp').value.replace(/\s+/g,' ').trim();
+  const addRow = qRaw && !S.counts[norm(qRaw)] ? `<div class="item addnew" data-addsaved="${esc(qRaw)}"><div class="txt"><div class="name">➕ أضف «${esc(qRaw)}» إلى المحفوظات</div><div class="meta">يُصنَّف تلقائياً، ويمكن تغيير قسمه لاحقاً</div></div></div>` : '';
+  $('active').innerHTML = addRow + (list.length ? list.map(([k,v]) => {
     const o = open[k];
     const tag = o ? `<span class="tg2 ${o.L?'l':''}">${o.L ? 'في الطويلة' : 'في اليوم'}${ZW}</span>` : '';
     const c = catOf(v);
-    return `<div class="item" data-saved="${esc(k)}" style="--cc:${c.c}"><div class="txt"><div class="name">${esc(v.n)}${ZW}${tag}</div>
+    return `<div class="item" data-saved="${esc(k)}" style="--cc:${c.c}"><div class="txt"><div class="name">${nameHTML(v.n)}${ZW}${tag}</div>
       <div class="meta"><span class="ctag">${c.e} ${c.n}${ZW}</span>${ZW}سُجّل ${v.c} ${v.c === 1 ? 'مرة' : (v.c === 2 ? 'مرتين' : (v.c <= 10 ? 'مرات' : 'مرة'))}</div></div>
       <span class="more" style="line-height:1;font-size:22px;color:var(--green)">＋</span></div>`;
-  }).join('') : `<div class="empty"><b>🗂️</b>${q ? 'لا نتائج' : 'المحفوظات فارغة<br>كل غرض تسجّله يُحفظ هنا تلقائياً'}</div>`;
+  }).join('') : `<div class="empty"><b>🗂️</b>${q ? 'لا نتائج' : 'المحفوظات فارغة<br>كل غرض تسجّله يُحفظ هنا تلقائياً'}</div>`);
   $('doneWrap').innerHTML = '';
 }
 function savedMenu(k){
@@ -847,7 +862,7 @@ function savedMenu(k){
       <button class="act" data-a="long"><span class="ic">📋</span>${o && o.L ? 'موجود في المقاضي الطويلة' : 'أضف للمقاضي الطويلة'}</button>
       <button class="act" data-a="edit"><span class="ic">✏️</span>تعديل</button>
       <button class="act red" data-a="forget"><span class="ic">🗑️</span>حذف من المحفوظات</button></div>`);
-  $('actTitle').innerHTML = `${esc(v.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
+  $('actTitle').innerHTML = `${nameHTML(v.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-a]'); if(!a) return;
     const act = a.dataset.a;
@@ -909,6 +924,7 @@ function flash(id, msg){
 document.addEventListener('click', e => {
   const d = e.target.closest('[data-more]'); if(d){ e.stopPropagation(); itemMenu(d.dataset.more); return; }
   if(e.target.id === 'clearBtn'){ clearDone(); return; }
+  const ad = e.target.closest('.item[data-addsaved]'); if(ad){ addSaved(ad.dataset.addsaved); return; }
   const sv = e.target.closest('.item[data-saved]'); if(sv){ savedMenu(sv.dataset.saved); return; }
   const r = e.target.closest('.item[data-id]'); if(r) tapItem(r.dataset.id);
 });
