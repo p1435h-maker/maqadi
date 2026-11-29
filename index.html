@@ -29,8 +29,9 @@
   .logo{width:38px;height:38px;border-radius:11px}
   h1{margin:0;font-size:24px;font-weight:800;letter-spacing:0}
   .ttl{display:flex;flex-direction:column;line-height:1.05}
+  .ttl h1{line-height:1.35;padding-bottom:2px}
   .ver{font-size:12px;color:var(--soft);font-weight:700;white-space:nowrap;margin-inline-start:4px;vertical-align:middle}
-  .sig{font-size:10.5px;color:#9a9a9a;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:start}
+  .sig{margin-top:3px;font-size:10.5px;color:#9a9a9a;font-weight:500;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:start}
   .rem{display:none;align-items:center;gap:8px;background:#d62b2b;color:#fff;border-radius:14px;padding:10px 12px;margin-top:10px;
     font-size:15px;font-weight:700;cursor:pointer;animation:remBlink 1.3s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
   .rem .rtxt{flex:1;text-align:start}
@@ -170,7 +171,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V17</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V18</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -222,7 +223,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 17;
+const VERSION = 18;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
