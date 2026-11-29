@@ -183,7 +183,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V29</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V30</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -242,7 +242,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 29;
+const VERSION = 30;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1120,29 +1120,52 @@ $('actSheet').addEventListener('click', e => { if(e.target.id === 'actSheet') cl
 
 function itemMenu(id){
   const it = S.items[id]; if(!it) return;
+  const c = catOf(it);
   sheet(it.n, `<div class="acts">
     <button class="act" data-a="move"><span class="ic">${it.L ? '📅' : '📋'}</span>${it.L ? 'نقل لمقاضي اليوم' : 'نقل للمقاضي الطويلة'}</button>
-    <button class="act" data-a="edit"><span class="ic">✏️</span>تعديل الاسم والملاحظة</button>
-    <button class="act" data-a="cat"><span class="ic">🎨</span>تغيير القسم&zwnj; <span style="color:${catOf(it).c};font-size:14px;margin-inline-start:auto">${catOf(it).e} ${catOf(it).n}</span></button>
+    <button class="act" data-a="edit"><span class="ic">✏️</span>تعديل</button>
     <button class="act red" data-a="del"><span class="ic">🗑️</span>حذف من القائمة</button></div>`);
+  $('actTitle').innerHTML = `${nameHTML(it.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-a]'); if(!a) return;
     if(a.dataset.a === 'del'){ closeSheet(); del(id); }
     if(a.dataset.a === 'move'){ closeSheet(); move(id); }
-    if(a.dataset.a === 'cat'){ pickCat(it.n, catOf(it).id); }
-    if(a.dataset.a === 'edit'){
-      $('actBody').innerHTML = `<label class="lbl">الاسم</label><input id="editInp" class="fld" maxlength="60">
-        <label class="lbl">الكمية والملاحظة (اختياري)</label><input id="editQ" class="fld" maxlength="60" placeholder="مثلاً: 2 أو 2 كيلو أو شوية">
-        <button class="btn" id="editSave">حفظ</button>`;
-      $('editInp').value = it.n; $('editQ').value = it.q || ''; $('editInp').focus();
-      const go = () => {
-        const v = $('editInp').value.replace(/\s+/g,' ').trim(), q = $('editQ').value.replace(/\s+/g,' ').trim();
-        closeSheet(); if(v && (v !== it.n || q !== (it.q||''))) rename(id, v, q);
-      };
-      $('editSave').onclick = go;
-      $('editInp').onkeydown = $('editQ').onkeydown = ev => { if(ev.key === 'Enter') go(); };
-    }
+    if(a.dataset.a === 'edit'){ itemEditSheet(id, c.id, it.n, it.q || ''); }
   };
+}
+function itemEditSheet(id, cat, name, q){
+  const it = S.items[id]; if(!it) return;
+  const c = CAT[cat] || catOf(it);
+  sheet('تعديل', `<label class="lbl">الاسم</label><input id="edName" class="fld" maxlength="60" value="${esc(name)}">
+    <label class="lbl">الكمية والملاحظة (اختياري)</label><input id="edQ" class="fld" maxlength="60" value="${esc(q)}" placeholder="مثلاً: 2 أو 2 كيلو أو شوية">
+    <label class="lbl">القسم</label>
+    <button type="button" class="act" id="edCat" style="margin-top:0"><span class="ic">${c.e}</span>${c.n}<span style="margin-inline-start:auto;color:var(--soft);font-size:13px">تغيير ▾</span></button>
+    <button class="btn" id="edSave">💾 حفظ</button>`);
+  $('actCancel').textContent = 'إلغاء';
+  $('edCat').onclick = () => {
+    const nm = $('edName').value, qq = $('edQ').value;
+    catSheetFor(nm, cat, cid => itemEditSheet(id, cid, nm, qq));
+  };
+  $('edSave').onclick = () => saveItemEdit(id, $('edName').value, $('edQ').value, cat);
+}
+function saveItemEdit(id, rawName, rawQ, cat){
+  const ex = S.items[id]; if(!ex) return;
+  const name = rawName.replace(/\s+/g,' ').trim();
+  if(!name){ toast('اكتب الاسم أولاً'); return; }
+  const q = (rawQ || '').replace(/\s+/g,' ').trim();
+  const oldK = norm(ex.n), newK = norm(name), now = Date.now();
+  const it = {...ex, n: name, q, g: cat, t: now};
+  S.items[id] = it; sendOp(it);
+  const v = S.counts[oldK];
+  if(v){
+    if(newK !== oldK){
+      const other = S.counts[newK];
+      S.counts[newK] = {n: name, c: (v.c||0) + (other ? other.c : 0), g: cat, q};
+      delete S.counts[oldK];
+      publish({v:VERSION, k:'hdel', dev:S.dev, key:oldK});
+    } else S.counts[oldK] = {...v, n: name, q, g: cat};
+  }
+  save(); closeSheet(); render(); toast('تم الحفظ');
 }
 function move(id){
   const ex = S.items[id]; if(!ex) return;
