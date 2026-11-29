@@ -183,7 +183,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V30</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V31</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -242,7 +242,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 30;
+const VERSION = 31;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -943,22 +943,63 @@ function setSel(id){
     $('selX').onclick = () => { setSel(null); $('inp').value = ''; $('qin').value = ''; suggest(); $('inp').focus(); };
   } else h.style.display = 'none';
 }
-function lev(a,b){
-  let prev = Array.from({length: b.length+1}, (_,j) => j);
-  for(let i=1;i<=a.length;i++){
-    const cur = [i];
-    for(let j=1;j<=b.length;j++) cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1]===b[j-1] ? 0 : 1));
-    prev = cur;
-  }
-  return prev[b.length];
+const AR_DIG = '٠١٢٣٤٥٦٧٨٩';
+const NUMW = {'واحد':1,'واحده':1,'اثنين':2,'اثنان':2,'اثنتين':2,'ثلاث':3,'ثلاثه':3,'اربع':4,'اربعه':4,'خمس':5,'خمسه':5,'ست':6,'سته':6,'سبع':7,'سبعه':7,'ثمان':8,'ثمانيه':8,'تسع':9,'تسعه':9,'عشر':10,'عشره':10};
+const UNITS = new Set(['حزمه','حزم','ربط','ربطه','كيلو','كيلوغرام','غرام','جرام','جم','ملي','لتر','علبه','علب','كيس','اكياس','كرتون','كراتين','حبه','حبات','قطعه','قطع','زجاجه','عبوه','باكت','صندوق','راس','رؤوس','دزينه','كوب','اكواب']);
+function numVal(t){
+  if(/^[0-9٠-٩]+$/.test(t)) return +t.replace(/[٠-٩]/g, d => AR_DIG.indexOf(d));
+  return NUMW[norm(t)] || 0;
 }
-function dualChip(q){       // «دجاجتين» -> دجاجة × ٢ (ويصحح الخطأ البسيط إن وُجد اسم قريب)
-  if(q.length < 5 || !q.endsWith('تين')) return '';
-  const base = q.slice(0,-3) + 'ه';
-  let key = S.counts[base] ? base : null;
-  if(!key) for(const k of Object.keys(S.counts)) if(k.length >= 3 && lev(k, base) <= 1){ key = k; break; }
-  const name = key ? S.counts[key].n : base.slice(0,-1) + 'ة';
-  return `<button type="button" class="chip dual" data-dual="1" data-n="${esc(name)}">${esc(name)} × ٢</button>`;
+function arNum(n){ return String(n).replace(/[0-9]/g, d => AR_DIG[d]); }
+function resolveName(raw){       // يفضّل الاسم المحفوظ إن وُجد
+  const k = norm(raw);
+  if(S.counts[k]) return S.counts[k].n;
+  if(!/ه$/.test(k) && S.counts[k + 'ه']) return S.counts[k + 'ه'].n;
+  return raw;
+}
+function dualParse(word){        // "دجاجتين" -> دجاج + ٢ حبة
+  const k = norm(word);
+  for(const end of ['تين','تان']) if(k.length >= 5 && k.endsWith(end)) return {name: k.slice(0,-3), n: 2, unit: 'حبة'};
+  return null;
+}
+function parseQty(raw){
+  const t = raw.replace(/\s+/g,' ').trim();
+  if(!t) return null;
+  const w = t.split(' ');
+  if(w.length === 1){
+    const d = dualParse(w[0]);
+    return d ? {name: resolveName(d.name), qty: arNum(d.n) + ' ' + d.unit} : null;
+  }
+  // العدد أولاً: «٣ حزم بصل» «٣ربط بقدونس» «ثلاث حزم بصل» «٣ بيضات»
+  const m = w[0].match(/^([0-9٠-٩]+)(\S+)$/);
+  let n = m ? numVal(m[1]) : numVal(w[0]);
+  if(n){
+    let rest = m ? [m[2]].concat(w.slice(1)) : w.slice(1);
+    let unit = '';
+    if(UNITS.has(norm(rest[0]))){ if(rest.length < 2) return null; unit = rest[0]; rest = rest.slice(1); }
+    const raw2 = rest.join(' ');
+    if(!raw2) return null;
+    const base = pluralName(raw2);
+    if(!unit && base !== raw2) unit = 'حبة';         // «٣ بيضات» -> بيض ٣ حبة
+    return {name: resolveName(base), qty: arNum(n) + (unit ? ' ' + unit : '')};
+  }
+  // الاسم أولاً: «بصل ٣ حزم» «بصل ٣» «بيضات ٣»
+  for(let i = 1; i < w.length; i++){
+    const v = numVal(w[i]);
+    if(v && (i === w.length - 1 || (i === w.length - 2 && UNITS.has(norm(w[i+1]))))){
+      const unit = i === w.length - 1 ? '' : w[i+1];
+      return {name: resolveName(pluralName(w.slice(0,i).join(' '))), qty: arNum(v) + (unit ? ' ' + unit : '')};
+    }
+  }
+  return null;
+}
+function pluralName(n){          // «بيضات» -> «بيض»
+  return (n.length >= 4 && norm(n).endsWith('ات')) ? n.slice(0,-2) : n;
+}
+function qtyChip(q){
+  const r = parseQty(q);
+  if(!r) return '';
+  return `<button type="button" class="chip dual" data-dual="1" data-n="${esc(r.name)}" data-q="${esc(r.qty)}">${esc(r.name)}<span class="cq">${esc(r.qty)}</span></button>`;
 }
 function suggest(){
   const q = norm($('inp').value);
@@ -973,7 +1014,7 @@ function suggest(){
   const hist = Object.entries(S.counts)
     .filter(([k,v]) => (k.startsWith(q) || k.includes(' ' + q)) && !have.has(k))
     .sort((a,b) => (b[1].c - a[1].c) || a[0].localeCompare(b[0], 'ar')).slice(0, 6);
-  box.innerHTML = dualChip(q) +
+  box.innerHTML = qtyChip($('inp').value) +
     found.map(it => `<button type="button" class="chip ex" data-id="${it.id}">${esc(it.n)}${ZW}${it.q ? `<span class="cq">${esc(it.q)}</span>` : ''}<span class="tg ${it.L?'l':''}">${it.s ? '✓ مشطوب' : (it.L ? 'طويلة' : 'اليوم')}</span></button>`).join('') +
     hist.map(([k,v]) => `<button type="button" class="chip" data-s="${esc(v.n)}">${esc(v.n)}</button>`).join('');
 }
@@ -981,7 +1022,7 @@ $('inp').addEventListener('input', suggest);
 $('sugg').addEventListener('click', e => {
   const c = e.target.closest('.chip'); if(!c) return;
   e.stopPropagation();
-  if(c.dataset.dual){ const nm = c.dataset.n; setAddOpen(false); addItem(nm, '٢'); return; }
+  if(c.dataset.dual){ const nm = c.dataset.n, qq = c.dataset.q; setAddOpen(false); addItem(nm, qq); return; }
   if(c.dataset.id){
     const it = S.items[c.dataset.id]; if(!it) return;
     $('inp').value = it.n; $('qin').value = it.q || ''; setSel(it.id); $('sugg').innerHTML = '';
