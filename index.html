@@ -203,7 +203,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V46</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V47</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -269,7 +269,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 46;
+const VERSION = 47;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -495,7 +495,7 @@ async function publish(obj){
     if(!r.ok) throw 0;
   }catch(e){ dirty = true; }
 }
-function sendOp(it){ publish({v:VERSION, k:'op', dev:S.dev, it}); }
+function sendOp(it){ noteAdd(); publish({v:VERSION, k:'op', dev:S.dev, it}); }
 function sendSnapshot(force){
   if(!force && !dirty && Date.now() - lastSnap < 20000) return;
   lastSnap = Date.now(); dirty = false;
@@ -1329,6 +1329,13 @@ function noteAdd(){
   S.sessAdd = now; S.lastAdd = now;
   save(); renderBell();
 }
+setInterval(() => {
+  const now = Date.now();
+  const live = Object.values(S.items).filter(it => !it.d).length;
+  if(live > 0){ if(S.emptyAt){ S.emptyAt = 0; save(); } return; }
+  if(!S.emptyAt){ S.emptyAt = now; save(); return; }
+  if(S.bellPulse && now - S.emptyAt >= 300e3){ S.bellPulse = false; save(); renderBell(); }
+}, 15000);
 function renderBell(){
   const b = $('bellBtn'); if(!b) return;
   const on = !!S.bellPulse && !S.remOn; b.classList.toggle('pulse', on);
