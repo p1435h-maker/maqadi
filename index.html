@@ -203,7 +203,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V44</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V45</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -269,7 +269,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 44;
+const VERSION = 45;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1367,7 +1367,7 @@ function sendRem(){
   if(!S.remSet){ remToSheet(true); return; }
   const mine = localStorage.getItem('maqadi.msg') || '';
   sheet('', `<div class="rhead"><span class="rt">ماذا نرسل لأهل البيت؟</span><button type="button" class="rcancel" data-rm="cancel">إلغاء</button></div>
-    <div class="rbox" data-rm="std"><div class="rlbl">رسالة عامة</div><div class="rmsg">📣 ${esc(REM_MSG)}</div><div class="rnote">مع رابط التطبيق</div></div>
+    <div class="rbox"><div class="rlbl">رسالة عامة</div><div class="rmsg">📣 ${esc(REM_MSG)}</div><div class="rnote">مع رابط التطبيق</div><button type="button" class="rgo" data-rm="std">أرسل</button></div>
     <div class="rbox"><div class="rlbl">رسالة خاصة</div><textarea id="myMsg" class="fld" rows="3" placeholder="اكتب رسالتك هنا…">${esc(mine)}</textarea><button type="button" class="rgo" data-rm="mine">أرسل</button></div>`);
   $('actTitle').textContent = '';
   $('actCancel').style.display = 'none';
