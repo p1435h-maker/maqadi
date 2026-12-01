@@ -127,6 +127,15 @@
   .more:active{background:#00000008}
   .more svg{width:22px;height:22px}
   .hmore.pulse{animation:bellPulse 1.2s ease-in-out infinite;border-color:#d62b2b}
+  .rhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+  .rhead .rt{font-size:18px;font-weight:700;color:var(--ink)}
+  .rcancel{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer}
+  .rbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .rbox[data-rm]{cursor:pointer}
+  .rlbl{font-size:12px;color:var(--soft);margin-bottom:6px;font-weight:700}
+  .rmsg{font-size:15px;line-height:1.7;color:var(--ink)}
+  .rnote{font-size:12px;color:var(--soft);margin-top:4px}
+  .rgo{width:100%;margin-top:10px;padding:10px;border-radius:12px;border:0;background:var(--green);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
   .hintRed{display:block;margin:14px auto 0;max-width:90%;color:#c62828;background:#fdecea;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:700;line-height:1.6;text-align:center}
   .wave{position:fixed;left:0;right:0;z-index:40;pointer-events:none;overflow:hidden;display:none}
   .wave::before,.wave::after{content:'';position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(to left,transparent,#d62b2b66,transparent);animation:waveMove 1.8s linear infinite}
@@ -194,7 +203,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V43</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V44</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -260,7 +269,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 43;
+const VERSION = 44;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1187,7 +1196,7 @@ document.addEventListener('visibilitychange', () => {
 function sheet(title, html){
   $('actTitle').textContent = title; $('actBody').innerHTML = html; $('actSheet').classList.add('show');
 }
-function closeSheet(){ $('actSheet').classList.remove('show'); $('actCancel').textContent = 'إلغاء'; if(BELL) BELL.open = false; }
+function closeSheet(){ $('actSheet').classList.remove('show'); $('actCancel').textContent = 'إلغاء'; $('actCancel').style.display = ''; if(BELL) BELL.open = false; }
 $('actCancel').onclick = closeSheet;
 $('actSheet').addEventListener('click', e => { if(e.target.id === 'actSheet') closeSheet(); });
 
@@ -1357,20 +1366,23 @@ function waUrl(text){
 function sendRem(){
   if(!S.remSet){ remToSheet(true); return; }
   const mine = localStorage.getItem('maqadi.msg') || '';
-  sheet('ماذا نرسل لأهل البيت؟', `<div class="acts"><button class="act" data-rm="std"><span class="ic">📣</span>${esc(REM_MSG)}<br><span style="font-size:12px;color:var(--soft)">مع رابط التطبيق</span></button></div>
-    <label class="lbl" style="margin-top:12px">رسالتك الخاصة (تُحفظ على هذا الجوال)</label>
-    <textarea id="myMsg" class="fld" rows="3" placeholder="اكتب رسالتك هنا…">${esc(mine)}</textarea>
-    <button class="btn" data-rm="mine" style="margin-top:10px">أرسل رسالتي بدون رابط</button>`);
+  sheet('', `<div class="rhead"><span class="rt">ماذا نرسل لأهل البيت؟</span><button type="button" class="rcancel" data-rm="cancel">إلغاء</button></div>
+    <div class="rbox" data-rm="std"><div class="rlbl">رسالة عامة</div><div class="rmsg">📣 ${esc(REM_MSG)}</div><div class="rnote">مع رابط التطبيق</div></div>
+    <div class="rbox"><div class="rlbl">رسالة خاصة</div><textarea id="myMsg" class="fld" rows="3" placeholder="اكتب رسالتك هنا…">${esc(mine)}</textarea><button type="button" class="rgo" data-rm="mine">أرسل</button></div>`);
+  $('actTitle').textContent = '';
+  $('actCancel').style.display = 'none';
   $('myMsg').addEventListener('input', () => { try{ localStorage.setItem('maqadi.msg', $('myMsg').value); }catch(e){} });
   $('actBody').onclick = e => {
     const b = e.target.closest('[data-rm]'); if(!b) return;
+    if(b.dataset.rm === 'cancel'){ closeSheet(); return; }
     if(b.dataset.rm === 'std'){
       S.remAsk = true; save(); closeSheet();
       location.href = waUrl(REM_MSG + '\n' + appLink());
       return;
     }
-    const text = $('myMsg').value.trim();
+    let text = $('myMsg').value.trim();
     if(!text){ toast('اكتب رسالتك أولاً'); return; }
+    if(!text.includes('مقاضي')) text = 'مقاضي: ' + text;
     try{ localStorage.setItem('maqadi.msg', $('myMsg').value); }catch(e){}
     S.remAsk = true; save(); closeSheet();
     location.href = waUrl(text);
