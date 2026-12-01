@@ -127,6 +127,10 @@
   .more:active{background:#00000008}
   .more svg{width:22px;height:22px}
   .hmore.pulse{animation:bellPulse 1.2s ease-in-out infinite;border-color:#d62b2b}
+  .wave{position:fixed;left:0;right:0;z-index:40;pointer-events:none;overflow:hidden;display:none}
+  .wave::before,.wave::after{content:'';position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(to left,transparent,#d62b2b66,transparent);animation:waveMove 1.8s linear infinite}
+  .wave::after{animation-delay:.9s}
+  @keyframes waveMove{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
   @keyframes bellPulse{0%,100%{box-shadow:0 0 0 0 #d62b2b66}50%{box-shadow:0 0 0 6px #d62b2b00}}
   .hmore{border:1px solid var(--line);background:var(--card);border-radius:999px;width:36px;height:34px;display:grid;place-items:center;cursor:pointer;padding:0}
   .hmore svg{width:20px;height:20px;color:var(--ink)}
@@ -189,7 +193,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V40</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V41</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -229,6 +233,8 @@
       </form>
 </div>
 
+<div class="wave" id="bellWave"></div>
+
 <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn">تراجع</button></div>
 
 <div class="sheet" id="nameSheet">
@@ -253,7 +259,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 40;
+const VERSION = 41;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1313,7 +1319,13 @@ function noteAdd(){
   S.sessAdd = now; S.lastAdd = now;
   save(); renderBell();
 }
-function renderBell(){ const b = $('bellBtn'); if(b) b.classList.toggle('pulse', !!S.bellPulse); }
+function renderBell(){
+  const b = $('bellBtn'); if(!b) return;
+  const on = !!S.bellPulse; b.classList.toggle('pulse', on);
+  const w = $('bellWave'); if(!w) return;
+  if(on){ const r = b.getBoundingClientRect(); w.style.top = r.top + 'px'; w.style.height = r.height + 'px'; w.style.display = 'block'; }
+  else w.style.display = 'none';
+}
 function updateCur(){
   const names = {day:'مقاضي اليوم', long:'مقاضي طويلة', saved:'المحفوظات'};
   const src = {day:'cntDay', long:'cntLong', saved:'cntSaved'}[TAB];
