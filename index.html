@@ -126,6 +126,8 @@
   .more{border:0;background:none;color:#a9a191;padding:6px 4px;cursor:pointer;line-height:0;border-radius:10px}
   .more:active{background:#00000008}
   .more svg{width:22px;height:22px}
+  .hmore.pulse{animation:bellPulse 1.2s ease-in-out infinite;border-color:#d62b2b}
+  @keyframes bellPulse{0%,100%{box-shadow:0 0 0 0 #d62b2b66}50%{box-shadow:0 0 0 6px #d62b2b00}}
   .hmore{border:1px solid var(--line);background:var(--card);border-radius:999px;width:36px;height:34px;display:grid;place-items:center;cursor:pointer;padding:0}
   .hmore svg{width:20px;height:20px;color:var(--ink)}
   .acts{display:flex;flex-direction:column;gap:2px;margin-top:6px}
@@ -187,7 +189,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V38</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V39</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -251,7 +253,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 38;
+const VERSION = 39;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -553,7 +555,7 @@ function bellMenu(){
   $('actBody').onclick = e => { const c = e.target.closest('[data-to]'); if(c){ bellTo = c.dataset.to; bellMenu(); } };
   $('ringBtn').onclick = () => sendBell(bellTo);
 }
-document.getElementById('bellBtn').onclick = () => { bellTo = ''; bellMenu(); };
+document.getElementById('bellBtn').onclick = () => { bellTo = ''; if(S.bellPulse){ S.bellPulse = false; save(); renderBell(); } bellMenu(); };
 
 /* حالة الجرس عند المرسل: ⏳ ثم ✓ رنّ ثم ✓✓ شافه — وبعد 20 ثانية بلا رنين يُقترح الواتساب */
 let BELL = null;
@@ -785,7 +787,7 @@ function row(it, isNew){
 }
 function render(newIds){
   newIds = newIds || [];
-  renderRem();
+  renderRem(); renderBell();
   const all = Object.values(S.items).filter(it=>!it.d);
   $('cntDay').textContent = all.filter(it=>!it.s && !isLong(it)).length;
   $('cntLong').textContent = all.filter(it=>!it.s && isLong(it)).length;
@@ -1294,7 +1296,8 @@ async function install(){
 }
 
 /* ===== تذكير الواتساب بعد أول غرض في الجلسة ===== */
-const SESSION_GAP = 3600e3;   // ساعة بلا إضافة = جلسة جديدة
+const SESSION_GAP = 900e3;    // ربع ساعة بلا إضافة = جلسة جديدة
+const BELL_GAP = 300e3;       // خمس دقائق بين إضافتين = ينبض الجرس
 const REMIND_GAP  = 1800e3;   // نصف ساعة بعد آخر إضافة
 const SHOP_WINDOW = 600e3;    // أحد الأفراد نشط خلال 10 دقائق = في حالة تسوق
 const REM_MSG = '🛒 أضفت مقاضي، شوفوها في مقاضي';
@@ -1306,9 +1309,11 @@ function noteAdd(){
   const now = Date.now();
   if(!S.sessAdd || now - S.sessAdd > SESSION_GAP){ S.remOn = true; S.remCancelled = false; S.remAsk = false; }
   else if(S.remCancelled && (someoneShopping() || now - (S.lastAdd || 0) > REMIND_GAP)){ S.remOn = true; S.remCancelled = false; }
+  if(S.lastAdd && now - S.lastAdd >= BELL_GAP){ S.bellPulse = true; }
   S.sessAdd = now; S.lastAdd = now;
-  save();
+  save(); renderBell();
 }
+function renderBell(){ const b = $('bellBtn'); if(b) b.classList.toggle('pulse', !!S.bellPulse); }
 function updateCur(){
   const names = {day:'مقاضي اليوم', long:'مقاضي طويلة', saved:'المحفوظات'};
   const src = {day:'cntDay', long:'cntLong', saved:'cntSaved'}[TAB];
