@@ -203,7 +203,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V45</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V46</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -269,7 +269,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 45;
+const VERSION = 46;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -571,7 +571,7 @@ function bellMenu(){
   $('actBody').onclick = e => { const c = e.target.closest('[data-to]'); if(c){ bellTo = c.dataset.to; bellMenu(); } };
   $('ringBtn').onclick = () => sendBell(bellTo);
 }
-document.getElementById('bellBtn').onclick = () => { bellTo = ''; if(S.bellPulse){ S.bellPulse = false; save(); renderBell(); } bellMenu(); };
+document.getElementById('bellBtn').onclick = () => { if(S.bellPulse){ S.bellPulse = false; save(); renderBell(); } sendRem(); };
 
 /* حالة الجرس عند المرسل: ⏳ ثم ✓ رنّ ثم ✓✓ شافه — وبعد 20 ثانية بلا رنين يُقترح الواتساب */
 let BELL = null;
