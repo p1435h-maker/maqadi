@@ -44,7 +44,12 @@
   .dot.on{background:#2fb37a;box-shadow:0 0 0 3px #2fb37a22}
 
   .add{margin-top:10px;display:grid;grid-template-columns:1fr;gap:8px;position:relative}
-  .add .okb{grid-column:1;grid-row:4;justify-self:end;width:56px;height:48px}
+  .add .okb{grid-column:1;grid-row:4;justify-self:end;width:46px;height:46px;padding:0;display:grid;place-items:center;font-size:24px}
+  .sdlg{position:fixed;inset:0;background:#2a2a2a55;display:none;align-items:center;justify-content:center;z-index:60;padding:20px;box-sizing:border-box}
+  .sdbox{background:var(--card);border-radius:20px;padding:12px;width:100%;max-width:420px;max-height:70vh;overflow:auto;box-shadow:0 14px 40px #0004;box-sizing:border-box}
+  .sdbox .sugg{margin-top:0;flex-direction:column;flex-wrap:nowrap;gap:8px}
+  .sdbox .sugg .chip{width:100%;box-sizing:border-box;border-radius:12px;justify-content:flex-start}
+  .sdbox .sugg:empty{display:none}
   .add #inp{grid-column:1;grid-row:1}
   .add #qin{grid-column:1;grid-row:2}
   .add .catb{grid-column:1;grid-row:3;width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:700;padding:12px 16px;border-radius:16px;text-align:start;cursor:pointer}
@@ -80,9 +85,6 @@
     width:56px;border-radius:16px;cursor:pointer}
   .add button:active{transform:scale(.96)}
   .sugg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;min-height:0}
-  .add .sugg{position:absolute;left:0;right:0;z-index:30;margin-top:0;flex-direction:column;flex-wrap:nowrap;gap:6px;padding:8px;max-height:52vh;overflow:auto;background:var(--card);border:1.5px solid var(--line);border-radius:16px;box-shadow:0 10px 28px #0003}
-  .add .sugg:empty{display:none}
-  .add .sugg .chip{width:100%;box-sizing:border-box;border-radius:12px;justify-content:flex-start}
   .chip.ex{background:var(--card);border-color:var(--line);color:var(--ink);display:flex;align-items:center;gap:6px}
   .chip .tg{font-size:11px;color:var(--soft);background:#efebe2;border-radius:6px;padding:1px 6px}
   .chip .tg.l{background:#e9e3f5;color:#5d4a8c}
@@ -186,7 +188,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V34</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V35</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -211,7 +213,6 @@
       <input id="qin" class="qin" placeholder="الكمية والملاحظة (اختياري)" enterkeyhint="done" autocomplete="off" maxlength="60">
       <button type="button" class="catb" id="catBtn" aria-label="القسم"></button>
       <button type="button" class="okb" id="okBtn" aria-label="تأكيد">✓</button>
-      <div class="sugg" id="sugg"></div>
     </form>
     <div class="find" id="findBox"><input id="findInp" placeholder="ابحث في المحفوظات…" autocomplete="off"></div>
     <div class="selhint" id="selHint"></div>
@@ -224,6 +225,8 @@
 </div>
 
 <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn">تراجع</button></div>
+
+<div class="sdlg" id="sdlg"><div class="sdbox"><div class="sugg" id="sugg"></div></div></div>
 
 <div class="sheet" id="nameSheet">
   <div class="panel">
@@ -247,7 +250,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 34;
+const VERSION = 35;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1023,15 +1026,17 @@ function suggest(){
   const hist = Object.entries(S.counts)
     .filter(([k,v]) => (k.startsWith(q) || k.includes(' ' + q)) && !have.has(k))
     .sort((a,b) => (b[1].c - a[1].c) || a[0].localeCompare(b[0], 'ar')).slice(0, 6);
-  box.style.top = ($('inp').offsetTop + $('inp').offsetHeight + 6) + 'px';
   box.innerHTML = qtyChip($('inp').value) +
     found.map(it => `<button type="button" class="chip ex" data-id="${it.id}">${nameHTML(it.n)}${ZW}${it.q ? `<span class="cq">${esc(it.q)}</span>` : ''}<span class="tg ${it.L?'l':''}">${it.s ? '✓ مشطوب' : (it.L ? 'طويلة' : 'اليوم')}</span></button>`).join('') +
     hist.map(([k,v]) => `<button type="button" class="chip" data-s="${esc(v.n)}">${nameHTML(v.n)}</button>`).join('');
+  $('sdlg').style.display = (box.innerHTML && !SUG_OFF && ADD_OPEN) ? 'flex' : 'none';
 }
-$('inp').addEventListener('input', suggest);
+let SUG_OFF = false;
+$('inp').addEventListener('input', () => { SUG_OFF = false; suggest(); });
+$('sdlg').addEventListener('click', e => { if(e.target === $('sdlg')){ SUG_OFF = true; $('sdlg').style.display = 'none'; } });
 $('sugg').addEventListener('click', e => {
   const c = e.target.closest('.chip'); if(!c) return;
-  e.stopPropagation();
+  e.stopPropagation(); $('sdlg').style.display = 'none';
   if(c.dataset.dual){ const nm = c.dataset.n, qq = c.dataset.q; setAddOpen(false); addItem(nm, qq); return; }
   if(c.dataset.id){
     const it = S.items[c.dataset.id]; if(!it) return;
@@ -1055,7 +1060,7 @@ let ADD_OPEN = false, PEND_CAT = null;
 function paintAdd(){ $('openAdd').textContent = '+'; }
 function paintCat(){ const c = catOf({n: $('inp').value, g: PEND_CAT}); $('catBtn').textContent = c.e + ' ' + c.n + '  ▾'; }
 function setAddOpen(v){
-  ADD_OPEN = v; $('addForm').style.display = v ? 'grid' : 'none';
+  ADD_OPEN = v; $('addForm').style.display = v ? 'grid' : 'none'; $('sdlg').style.display = 'none';
   if(v){ paintCat(); paintAdd(); setTimeout(() => $('inp').focus(), 60); }
   else { PEND_CAT = null; setSel(null); $('inp').value = ''; $('qin').value = ''; $('sugg').innerHTML = ''; paintAdd(); }
 }
