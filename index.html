@@ -204,7 +204,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V49</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V50</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -271,7 +271,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 49;
+const VERSION = 50;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1339,6 +1339,8 @@ setInterval(() => {
   if(!S.emptyAt){ S.emptyAt = now; save(); return; }
   if(S.bellPulse && now - S.emptyAt >= 300e3){ S.bellPulse = false; save(); renderBell(); }
 }, 15000);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden' && S.bellPulse){ S.bellPulse = false; save(); renderBell(); } });
+window.addEventListener('pagehide', () => { if(S.bellPulse){ S.bellPulse = false; save(); } });
 function renderBell(){
   const b = $('bellBtn'); if(!b) return;
   const on = !!S.bellPulse && !S.remOn; b.classList.toggle('pulse', on);
