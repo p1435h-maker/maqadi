@@ -127,6 +127,7 @@
   .more:active{background:#00000008}
   .more svg{width:22px;height:22px}
   .hmore.pulse{animation:bellPulse 1.2s ease-in-out infinite;border-color:#d62b2b}
+  .hintRed{display:block;margin:14px auto 0;max-width:90%;color:#c62828;background:#fdecea;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:700;line-height:1.6;text-align:center}
   .wave{position:fixed;left:0;right:0;z-index:40;pointer-events:none;overflow:hidden;display:none}
   .wave::before,.wave::after{content:'';position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(to left,transparent,#d62b2b66,transparent);animation:waveMove 1.8s linear infinite}
   .wave::after{animation-delay:.9s}
@@ -193,7 +194,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V41</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V43</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -259,7 +260,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 41;
+const VERSION = 43;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -820,7 +821,7 @@ function render(newIds){
   let top = act, prev = [];
   if(TAB === 'day'){ const today = dayKey(Date.now()); top = act.filter(it=>dayKey(added(it)) === today); prev = act.filter(it=>dayKey(added(it)) !== today); }
   const emptyMsg = TAB === 'day'
-    ? (prev.length ? `<div class="empty" style="margin:26px 0 10px"><b>✨</b>لا جديد لليوم</div>` : `<div class="empty"><b>🛒</b>لا مقاضي لليوم<br>اكتب ما تحتاجه فيظهر عند الجميع فوراً</div>`)
+    ? (prev.length ? `<div class="empty" style="margin:26px 0 10px"><b>✨</b>لا جديد لليوم</div>` : `<div class="empty"><b>🛒</b>لا مقاضي لليوم<br>اكتب ما تحتاجه فيظهر عند الجميع فوراً</div><div class="hintRed">لشطب الغرض أو إعادته اضغط مرتين متتاليتين</div>`)
     : `<div class="empty"><b>📋</b>لا مقاضي طويلة<br>أضف هنا ما يُشترى لاحقاً أو على مهل</div>`;
   $('active').innerHTML = top.length ? R(top) : emptyMsg;
   $('doneWrap').innerHTML =
@@ -1321,7 +1322,7 @@ function noteAdd(){
 }
 function renderBell(){
   const b = $('bellBtn'); if(!b) return;
-  const on = !!S.bellPulse; b.classList.toggle('pulse', on);
+  const on = !!S.bellPulse && !S.remOn; b.classList.toggle('pulse', on);
   const w = $('bellWave'); if(!w) return;
   if(on){ const r = b.getBoundingClientRect(); w.style.top = r.top + 'px'; w.style.height = r.height + 'px'; w.style.display = 'block'; }
   else w.style.display = 'none';
@@ -1338,7 +1339,7 @@ function updateCur(){
   $('mBadge').textContent = nl; $('mBadge').style.display = nl ? 'block' : 'none';
 }
 $('curTab').onclick = () => { if(TAB !== 'day') switchTo('day'); };
-function renderRem(){ const b = $('remBar'); if(b) b.style.display = S.remOn ? 'flex' : 'none'; }
+function renderRem(){ const b = $('remBar'); if(b) b.style.display = S.remOn ? 'flex' : 'none'; renderBell(); }
 function remToSheet(thenSend){
   const opts = [''].concat(members()).map(n => `<button type="button" class="act" data-rto="${esc(n)}"><span class="ic">${n ? '👤' : '👨‍👩‍👧'}</span>${n ? esc(n) : 'الجميع (قروب العائلة)'}${ZW}</button>`).join('');
   sheet('لمن نرسل التذكير؟', `<p style="margin:0 0 6px;font-size:14px;color:var(--soft)">يُحفظ اختيارك، ويمكن تغييره من القائمة ⋮</p><div class="acts">${opts}</div>`);
@@ -1382,7 +1383,7 @@ function askSent(){
   $('actCancel').textContent = 'لاحقاً';
   $('actBody').onclick = e => {
     const b = e.target.closest('[data-s]'); if(!b) return;
-    if(b.dataset.s === 'yes'){ S.remOn = false; S.remAsk = false; save(); renderRem(); closeSheet(); toast('تم تسجيل الإرسال'); }
+    if(b.dataset.s === 'yes'){ S.remOn = false; S.remAsk = false; S.bellPulse = false; save(); renderRem(); closeSheet(); toast('تم تسجيل الإرسال'); }
     else { closeSheet(); sendRem(); }
   };
 }
