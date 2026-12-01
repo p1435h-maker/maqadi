@@ -44,6 +44,8 @@
   .dot.on{background:#2fb37a;box-shadow:0 0 0 3px #2fb37a22}
 
   .add{margin-top:10px;display:grid;grid-template-columns:1fr;gap:8px;position:relative}
+  .aov{position:fixed;inset:0;background:#2a2a2a55;display:none;align-items:center;justify-content:center;z-index:70;padding:20px;box-sizing:border-box}
+  .aov .add{margin-top:0;width:100%;max-width:420px;background:var(--card);border-radius:20px;padding:14px;box-shadow:0 14px 40px #0004;box-sizing:border-box}
   .add .okb{grid-column:1;grid-row:4;justify-self:end;width:46px;height:46px;padding:0;display:grid;place-items:center;font-size:24px}
   .add .sugg{position:absolute;left:0;right:0;z-index:60;margin-top:0;flex-direction:column;flex-wrap:nowrap;gap:6px;padding:10px;max-height:50vh;overflow:auto;background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 12px 32px #0003;box-sizing:border-box}
   .add .sugg .chip{width:100%;box-sizing:border-box;border-radius:12px;justify-content:flex-start}
@@ -185,7 +187,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V36</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V37</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -205,13 +207,6 @@
       <button class="tab" data-tab="long">مقاضي طويلة&zwnj; <span class="cnt" id="cntLong">0</span><span class="newdot" id="newLong"></span></button>
       <button class="tab" data-tab="saved">المحفوظات&zwnj; <span class="cnt" id="cntSaved">0</span></button>
     </div>
-    <form class="add" id="addForm" autocomplete="off" style="display:none">
-      <input id="inp" placeholder="أضف لمقاضي اليوم…" enterkeyhint="next" autocomplete="off">
-      <input id="qin" class="qin" placeholder="الكمية والملاحظة (اختياري)" enterkeyhint="done" autocomplete="off" maxlength="60">
-      <button type="button" class="catb" id="catBtn" aria-label="القسم"></button>
-      <button type="button" class="okb" id="okBtn" aria-label="تأكيد">✓</button>
-      <div class="sugg" id="sugg"></div>
-    </form>
     <div class="find" id="findBox"><input id="findInp" placeholder="ابحث في المحفوظات…" autocomplete="off"></div>
     <div class="selhint" id="selHint"></div>
     <button class="install" id="installBtn">⬇︎ ثبّت «مقاضي» على الجوال</button>
@@ -220,6 +215,16 @@
 
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
+</div>
+
+<div class="aov" id="addOv">
+  <form class="add" id="addForm" autocomplete="off" style="display:none">
+        <input id="inp" placeholder="أضف لمقاضي اليوم…" enterkeyhint="next" autocomplete="off">
+        <input id="qin" class="qin" placeholder="الكمية والملاحظة (اختياري)" enterkeyhint="done" autocomplete="off" maxlength="60">
+        <button type="button" class="catb" id="catBtn" aria-label="القسم"></button>
+        <button type="button" class="okb" id="okBtn" aria-label="تأكيد">✓</button>
+        <div class="sugg" id="sugg"></div>
+      </form>
 </div>
 
 <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn">تراجع</button></div>
@@ -246,7 +251,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 36;
+const VERSION = 37;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1060,7 +1065,7 @@ let ADD_OPEN = false, PEND_CAT = null;
 function paintAdd(){ $('openAdd').textContent = '+'; }
 function paintCat(){ const c = catOf({n: $('inp').value, g: PEND_CAT}); $('catBtn').textContent = c.e + ' ' + c.n + '  ▾'; }
 function setAddOpen(v){
-  ADD_OPEN = v; $('addForm').style.display = v ? 'grid' : 'none'; $('sugg').style.display = 'none';
+  ADD_OPEN = v; $('addForm').style.display = v ? 'grid' : 'none'; $('addOv').style.display = v ? 'flex' : 'none'; $('sugg').style.display = 'none';
   if(v){ paintCat(); paintAdd(); setTimeout(() => $('inp').focus(), 60); }
   else { PEND_CAT = null; setSel(null); $('inp').value = ''; $('qin').value = ''; $('sugg').innerHTML = ''; paintAdd(); }
 }
@@ -1070,6 +1075,7 @@ function submitAdd(){
   setAddOpen(false);
 }
 $('addForm').addEventListener('submit', e => { e.preventDefault(); submitAdd(); });
+$('addOv').addEventListener('click', e => { if(e.target === $('addOv')) setAddOpen(false); });
 $('openAdd').onclick = () => {
   if(!ADD_OPEN) return setAddOpen(true);
   if($('inp').value.trim() || SEL) submitAdd(); else setAddOpen(false);
