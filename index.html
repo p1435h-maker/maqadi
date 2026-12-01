@@ -45,7 +45,8 @@
 
   .add{margin-top:10px;display:grid;grid-template-columns:1fr;gap:8px;position:relative}
   .aov{position:fixed;inset:0;background:#2a2a2a55;display:none;align-items:flex-start;justify-content:center;z-index:70;padding:20px;box-sizing:border-box}
-  .aov .add{margin-top:0;width:100%;max-width:420px;background:var(--card);border-radius:20px;padding:14px;box-shadow:0 14px 40px #0004;box-sizing:border-box}
+  .aov .add{margin-top:0;width:100%;max-width:420px;background:var(--card);border-radius:20px;padding:46px 14px 14px;box-shadow:0 14px 40px #0004;box-sizing:border-box}
+  .add .xbtn{position:absolute;top:8px;left:8px;width:34px;height:34px;border:0;background:transparent !important;color:var(--ink);font-size:16px;padding:0;border-radius:50%;cursor:pointer;display:grid;place-items:center;line-height:1}
   .add .okb{grid-column:1;grid-row:4;justify-self:end;width:46px;height:46px;padding:0;display:grid;place-items:center;font-size:24px}
   .add .sugg{position:absolute;left:0;right:0;z-index:60;margin-top:0;flex-direction:row;flex-wrap:wrap;gap:6px;padding:10px;max-height:50vh;overflow:auto;background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 12px 32px #0003;box-sizing:border-box}
   .add .sugg .chip{width:auto;max-width:100%;box-sizing:border-box;border-radius:10px;padding:6px 12px;justify-content:flex-start}
@@ -203,7 +204,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V47</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V49</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -235,6 +236,7 @@
 
 <div class="aov" id="addOv">
   <form class="add" id="addForm" autocomplete="off" style="display:none">
+        <button type="button" class="xbtn" id="xBtn" aria-label="إلغاء">❌</button>
         <input id="inp" placeholder="أضف لمقاضي اليوم…" enterkeyhint="next" autocomplete="off">
         <input id="qin" class="qin" placeholder="الكمية والملاحظة (اختياري)" enterkeyhint="done" autocomplete="off" maxlength="60">
         <button type="button" class="catb" id="catBtn" aria-label="القسم"></button>
@@ -269,7 +271,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 47;
+const VERSION = 49;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -495,7 +497,7 @@ async function publish(obj){
     if(!r.ok) throw 0;
   }catch(e){ dirty = true; }
 }
-function sendOp(it){ noteAdd(); publish({v:VERSION, k:'op', dev:S.dev, it}); }
+function sendOp(it){ noteAdd(); renderRem(); publish({v:VERSION, k:'op', dev:S.dev, it}); }
 function sendSnapshot(force){
   if(!force && !dirty && Date.now() - lastSnap < 20000) return;
   lastSnap = Date.now(); dirty = false;
@@ -1094,6 +1096,7 @@ function submitAdd(){
 }
 $('addForm').addEventListener('submit', e => { e.preventDefault(); submitAdd(); });
 $('addOv').addEventListener('click', e => { if(e.target === $('addOv')) setAddOpen(false); });
+$('xBtn').onclick = () => setAddOpen(false);
 $('openAdd').onclick = () => {
   if(!ADD_OPEN) return setAddOpen(true);
   if($('inp').value.trim() || SEL) submitAdd(); else setAddOpen(false);
