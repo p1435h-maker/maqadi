@@ -47,8 +47,8 @@
   .aov{position:fixed;inset:0;background:#2a2a2a55;display:none;align-items:flex-start;justify-content:center;z-index:70;padding:20px;box-sizing:border-box}
   .aov .add{margin-top:0;width:100%;max-width:420px;background:var(--card);border-radius:20px;padding:14px;box-shadow:0 14px 40px #0004;box-sizing:border-box}
   .add .okb{grid-column:1;grid-row:4;justify-self:end;width:46px;height:46px;padding:0;display:grid;place-items:center;font-size:24px}
-  .add .sugg{position:absolute;left:0;right:0;z-index:60;margin-top:0;flex-direction:column;flex-wrap:nowrap;gap:6px;padding:10px;max-height:50vh;overflow:auto;background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 12px 32px #0003;box-sizing:border-box}
-  .add .sugg .chip{width:100%;box-sizing:border-box;border-radius:12px;justify-content:flex-start}
+  .add .sugg{position:absolute;left:0;right:0;z-index:60;margin-top:0;flex-direction:row;flex-wrap:wrap;gap:6px;padding:10px;max-height:50vh;overflow:auto;background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 12px 32px #0003;box-sizing:border-box}
+  .add .sugg .chip{width:auto;max-width:100%;box-sizing:border-box;border-radius:10px;padding:6px 12px;justify-content:flex-start}
   .add #inp{grid-column:1;grid-row:1}
   .add #qin{grid-column:1;grid-row:2}
   .add .catb{grid-column:1;grid-row:3;width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:700;padding:12px 16px;border-radius:16px;text-align:start;cursor:pointer}
@@ -189,7 +189,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V39</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V40</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -253,7 +253,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 39;
+const VERSION = 40;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1337,12 +1337,31 @@ function remToSheet(thenSend){
     if(thenSend) sendRem(); else toast('سيُرسل التذكير إلى: ' + (S.remTo || 'الجميع'));
   };
 }
+function waUrl(text){
+  const num = S.remTo ? waNum((S.phones || {})[S.remTo] || '') : '';
+  return (num ? 'https://wa.me/' + num : 'https://wa.me/') + '?text=' + encodeURIComponent(text);
+}
 function sendRem(){
   if(!S.remSet){ remToSheet(true); return; }
-  const num = S.remTo ? waNum((S.phones || {})[S.remTo] || '') : '';
-  S.remAsk = true; save();
-  closeSheet();
-  location.href = (num ? 'https://wa.me/' + num : 'https://wa.me/') + '?text=' + encodeURIComponent(REM_MSG + '\n' + appLink());
+  const mine = localStorage.getItem('maqadi.msg') || '';
+  sheet('ماذا نرسل لأهل البيت؟', `<div class="acts"><button class="act" data-rm="std"><span class="ic">📣</span>${esc(REM_MSG)}<br><span style="font-size:12px;color:var(--soft)">مع رابط التطبيق</span></button></div>
+    <label class="lbl" style="margin-top:12px">رسالتك الخاصة (تُحفظ على هذا الجوال)</label>
+    <textarea id="myMsg" class="fld" rows="3" placeholder="اكتب رسالتك هنا…">${esc(mine)}</textarea>
+    <button class="btn" data-rm="mine" style="margin-top:10px">أرسل رسالتي بدون رابط</button>`);
+  $('myMsg').addEventListener('input', () => { try{ localStorage.setItem('maqadi.msg', $('myMsg').value); }catch(e){} });
+  $('actBody').onclick = e => {
+    const b = e.target.closest('[data-rm]'); if(!b) return;
+    if(b.dataset.rm === 'std'){
+      S.remAsk = true; save(); closeSheet();
+      location.href = waUrl(REM_MSG + '\n' + appLink());
+      return;
+    }
+    const text = $('myMsg').value.trim();
+    if(!text){ toast('اكتب رسالتك أولاً'); return; }
+    try{ localStorage.setItem('maqadi.msg', $('myMsg').value); }catch(e){}
+    S.remAsk = true; save(); closeSheet();
+    location.href = waUrl(text);
+  };
 }
 function askSent(){
   if(!S.me || !S.remAsk || !S.remOn) return;
