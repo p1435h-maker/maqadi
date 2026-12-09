@@ -214,7 +214,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V53</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V54</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -281,7 +281,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 53;
+const VERSION = 54;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -487,7 +487,7 @@ function connect(){
     if(p.k === 'bell'){ save(); if(Date.now()/1000 - m.time < 180 && (!p.to || p.to === S.me)) ringIn(p); return; }
     let kinds = [];
     if(p.k === 'hdel' && p.key){ if(S.counts[p.key]){ delete S.counts[p.key]; save(); render(); } return; }
-    if(p.k === 'snap' && p.pin && !S.pin){ S.pin = p.pin; save(); }
+    if(p.k === 'snap' && p.pin && !S.adminOn && (!S.pin || (p.pin.ts||0) > (S.pin.ts||0))){ S.pin = p.pin; save(); }
     if(p.k === 'op' && p.it) { const r = apply(p.it); if(r) kinds.push({r, it:p.it}); }
     if(p.k === 'snap' && Array.isArray(p.its)) for(const it of p.its){ const r = apply(it); if(r) kinds.push({r,it}); }
     if(kinds.length){
@@ -623,7 +623,7 @@ function createPin(then){
     const a = $('pinInp').value.trim(), b = $('pinInp2').value.trim();
     if(!/^\d{6,}$/.test(a)){ $('pinErr').textContent = 'اكتب 6 أرقام على الأقل'; return; }
     if(a !== b){ $('pinErr').textContent = 'الكلمتان غير متطابقتين'; return; }
-    S.pin = await pinHash(a); S.adminOn = true; save(); sendSnapshot(true);
+    S.pin = Object.assign(await pinHash(a), {ts: Date.now()}); S.adminOn = true; save(); sendSnapshot(true);
     closeSheet(); toast('تم إنشاء كلمة السر'); then();
   };
 }
@@ -702,48 +702,123 @@ function ringIn(p){
   $('bellOk').onclick = () => { closeSheet(); if(p.id) publish({v:VERSION, k:'back', dev:S.dev, id:p.id, to:p.from, st:'seen'}); };
   notify(title, 'افتح مقاضي');
 }
-function phonesMenu(){
-  const ms = members();
-  const ph = S.phones || {};
+function flagsBlock(){
   const fl = S.flags || {};
-  const seen = S.members || {};
-  const adm = !!S.adminOn;
-  const dis = adm ? '' : ' disabled';
-  const flagsHtml = Object.keys(fl).map(n => {
+  return Object.keys(fl).map(n => {
     const f = fl[n];
     const txt = f.k === 'dup' ? 'اسم مكرر من جهاز آخر' : 'دخل جهاز جديد ليس من أهل البيت المعروفين';
     const ok = f.k === 'dup' ? 'هو نفسه' : 'قبول';
-    const btns = adm ? `<div class="fbtns"><button type="button" class="mbtn" data-fok="${esc(n)}">${ok}</button><button type="button" class="mbtn" data-frej="${esc(n)}">ليس منهم</button></div>` : '';
-    return `<div class="flagRow"><p style="margin:0 0 6px"><b>${esc(n)}</b> — ${txt} <span class="ago">${ago(f.t)}</span></p>${btns}</div>`;
+    return `<div class="flagRow"><p style="margin:0 0 6px"><b>${esc(n)}</b> — ${txt} <span class="ago">${ago(f.t)}</span></p><div class="fbtns"><button type="button" class="mbtn" data-fok="${esc(n)}">${ok}</button><button type="button" class="mbtn" data-frej="${esc(n)}">ليس منهم</button></div></div>`;
   }).join('');
-  const rows = ms.map(n => `<label class="lbl">${esc(n)}${ZW}${seen[n] ? ` <span class="ago">آخر دخول ${ago(seen[n])}</span>` : ''}</label><div style="display:flex;gap:8px;align-items:center"><input class="fld pnum" style="margin-top:0" data-n="${esc(n)}" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" value="${esc(ph[n]||'')}"${dis}>${adm ? `<button type="button" class="more" data-send="${esc(n)}" aria-label="أرسل الرابط" style="font-size:20px;line-height:1">📲</button><button type="button" class="more" data-hide="${esc(n)}" aria-label="حذف" style="font-size:20px;line-height:1">🗑️</button>` : ''}</div>`).join('');
-  const old = adm && ms.length && (!S.rotAt || Date.now() - S.rotAt > 60*864e5);
-  const top = adm ? '' : `<div class="rotHint">هذه الشاشة للمتحكم فقط. يمكنك رؤية الأسماء وآخر دخول.</div><button type="button" class="mbtn" id="admBtn" style="width:100%;margin-bottom:8px">🔐 دخول المتحكم</button>`;
-  const admin = adm ? `<div class="addPerson"><label class="lbl">إضافة شخص من العائلة</label><input id="apName" class="fld" autocomplete="off" placeholder="الاسم"><input id="apNum" class="fld" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" style="margin-top:6px"><button type="button" class="mbtn" id="apAdd" style="margin-top:8px;width:100%">إضافة</button></div>
-    <button type="button" class="mbtn" id="rotBtn" style="width:100%;margin-bottom:8px">تغيير رمز العائلة</button>` : '';
-  sheet('أهل البيت', `<p style="margin:0 0 6px;font-size:13px">أرقام الواتساب تُحفظ في جوالك فقط.</p>
-    ${top}
-    ${flagsHtml}
-    ${rows || '<p>تظهر الأسماء هنا بعد أن يستخدم أهل البيت التطبيق.</p>'}
-    ${old ? '<p class="rotHint">لم تغيّر رمز العائلة منذ مدة طويلة. ننصح بتغييره كل شهرين.</p>' : ''}
-    ${admin}
-    <button class="btn" id="phSave">${adm ? 'حفظ' : 'إغلاق'}</button>`);
-  const keep = () => { if(!S.adminOn) return; S.phones = {}; document.querySelectorAll('.pnum').forEach(i => { const v = waNum(i.value); if(v.length >= 9) S.phones[i.dataset.n] = v; }); save(); };
-  if($('apAdd')) $('apAdd').onclick = () => {
-    const name = $('apName').value.trim(); const num = waNum($('apNum').value);
-    if(!name){ toast('اكتب الاسم أولاً'); return; }
-    if(num.length < 9){ toast('اكتب الرقم كاملاً'); return; }
-    keep(); S.phones[name] = num; if(S.hidden) delete S.hidden[name]; save(); toast('أُضيف ' + name); phonesMenu();
-  };
-  $('phSave').onclick = () => { keep(); closeSheet(); toast('حُفظ'); };
-  if($('admBtn')) $('admBtn').onclick = () => requireAdmin(phonesMenu);
+}
+function controlMenu(){
+  const nFlags = Object.keys(S.flags || {}).length;
+  const old = !S.rotAt || Date.now() - S.rotAt > 60*864e5;
+  sheet('التحكم', `${old ? '<p class="rotHint">لم تغيّر رمز العائلة منذ مدة طويلة. ننصح بتغييره كل شهرين.</p>' : ''}
+    <div class="acts">
+    <button class="act" data-c="link"><span class="ic">📤</span>رابط التطبيق</button>
+    <button class="act" data-c="entrants"><span class="ic">👥</span>قائمة الدخول${nFlags ? `<span style="margin-inline-start:auto;background:#d62b2b;color:#fff;border-radius:999px;padding:0 8px;font-size:12px;line-height:20px">${nFlags}</span>` : ''}</button>
+    <button class="act" data-c="rotate"><span class="ic">🔄</span>تغيير رمز العائلة</button>
+    <button class="act" data-c="pin"><span class="ic">🔑</span>تغيير الرقم السري</button>
+    <button class="act" data-c="add"><span class="ic">➕</span>إضافة فرد</button>
+    <button class="act" data-c="del"><span class="ic">🗑️</span>حذف فرد</button></div>`);
   $('actBody').onclick = e => {
-    if(e.target.closest('#admBtn')) return;
-    const h = e.target.closest('[data-hide]'); if(h){ keep(); confirmHide(h.dataset.hide); return; }
-    const sd = e.target.closest('[data-send]'); if(sd){ keep(); sendFamLink(sd.dataset.send); return; }
-    const fo = e.target.closest('[data-fok]'); if(fo){ keep(); acceptFlag(fo.dataset.fok); return; }
-    const fr = e.target.closest('[data-frej]'); if(fr){ keep(); rejectFlag(fr.dataset.frej); return; }
-    if(e.target.closest('#rotBtn')){ keep(); rotateConfirm(); }
+    const a = e.target.closest('[data-c]'); if(!a) return;
+    const c = a.dataset.c;
+    if(c === 'link') linkMenu();
+    if(c === 'entrants') entrantsMenu();
+    if(c === 'rotate') rotateConfirm();
+    if(c === 'pin') pinChangeMenu();
+    if(c === 'add') addPersonMenu();
+    if(c === 'del') delPersonMenu();
+  };
+}
+function linkMenu(){
+  if(!S.adminOn) return;
+  const rows = members().map(n => `<div class="flagRow"><b>${esc(n)}</b> <button type="button" class="mbtn" data-lsend="${esc(n)}">📲 أرسل الرابط</button></div>`).join('') || '<p>لا توجد أسماء بعد.</p>';
+  sheet('رابط التطبيق', `${rows}<button class="mbtn" id="lShare" style="width:100%;margin-top:8px">مشاركة عامة للرابط</button>`);
+  $('actBody').onclick = e => {
+    const b = e.target.closest('[data-lsend]'); if(b){ sendFamLink(b.dataset.lsend); return; }
+    if(e.target.closest('#lShare')){ closeSheet(); shareLink(); }
+  };
+}
+function entrantsMenu(){
+  if(!S.adminOn) return;
+  const seen = S.members || {};
+  const rows = members().map(n => `<div class="flagRow" style="background:#f4f1ea"><b>${esc(n)}</b> <span class="ago">${seen[n] ? 'آخر دخول ' + ago(seen[n]) : ''}</span></div>`).join('');
+  sheet('قائمة الدخول', `${flagsBlock()}${rows || '<p>تظهر الأسماء هنا بعد أن يستخدم أهل البيت التطبيق.</p>'}`);
+  $('actBody').onclick = e => {
+    const fo = e.target.closest('[data-fok]'); if(fo){ acceptFlag(fo.dataset.fok); return; }
+    const fr = e.target.closest('[data-frej]'); if(fr){ rejectFlag(fr.dataset.frej); return; }
+  };
+}
+function pinChangeMenu(){
+  if(!S.adminOn) return;
+  sheet('تغيير الرقم السري', `<input id="pOld" class="fld" type="password" inputmode="numeric" placeholder="الرقم السري الحالي">
+    <input id="pNew" class="fld" type="password" inputmode="numeric" placeholder="الرقم السري الجديد" style="margin-top:6px">
+    <input id="pNew2" class="fld" type="password" inputmode="numeric" placeholder="أعد كتابة الجديد" style="margin-top:6px">
+    <div class="err" id="pErr"></div><button class="btn" id="pOk">حفظ</button>`);
+  $('pOk').onclick = async () => {
+    const o = $('pOld').value.trim(), n1 = $('pNew').value.trim(), n2 = $('pNew2').value.trim();
+    const r = await pinHash(o, S.pin.salt);
+    if(r.hash !== S.pin.hash){ $('pErr').textContent = 'الرقم القديم غير صحيح'; return; }
+    if(!/^\d{6,}$/.test(n1)){ $('pErr').textContent = 'الجديد 6 أرقام على الأقل'; return; }
+    if(n1 !== n2){ $('pErr').textContent = 'الجديدان غير متطابقين'; return; }
+    S.pin = Object.assign(await pinHash(n1), {ts: Date.now()}); save(); sendSnapshot(true);
+    closeSheet(); toast('تم تغيير الرقم السري');
+  };
+}
+function addPersonMenu(){
+  if(!S.adminOn) return;
+  sheet('إضافة فرد', `<input id="apName" class="fld" autocomplete="off" placeholder="الاسم">
+    <input id="apNum" class="fld" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" style="margin-top:6px">
+    <div class="err" id="apErr"></div><button class="btn" id="apOk">إضافة</button>`);
+  $('apOk').onclick = () => {
+    const name = $('apName').value.trim(); const num = waNum($('apNum').value);
+    if(!name){ $('apErr').textContent = 'اكتب الاسم'; return; }
+    if(num.length < 9){ $('apErr').textContent = 'اكتب الرقم كاملاً'; return; }
+    S.phones = S.phones || {}; S.phones[name] = num; if(S.hidden) delete S.hidden[name];
+    save(); closeSheet(); toast('أُضيف ' + name);
+  };
+}
+function delPersonMenu(){
+  if(!S.adminOn) return;
+  const ph = S.phones || {};
+  const rows = members().map(n => `<div class="flagRow"><b>${esc(n)}</b> <span class="ago">${ph[n] ? '' : 'بلا رقم'}</span><div class="fbtns"><button type="button" class="mbtn" data-enum="${esc(n)}">تعديل الرقم</button><button type="button" class="mbtn" data-del="${esc(n)}">حذف</button></div></div>`).join('') || '<p>لا توجد أسماء.</p>';
+  sheet('الأفراد', rows);
+  $('actBody').onclick = e => {
+    const d = e.target.closest('[data-del]'); if(d){ confirmHide(d.dataset.del); return; }
+    const c = e.target.closest('[data-enum]'); if(c) editNumber(c.dataset.enum);
+  };
+}
+function editNumber(n){
+  if(!S.adminOn) return;
+  sheet('رقم ' + n, `<input id="enumInp" class="fld" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" value="${esc((S.phones||{})[n]||'')}">
+    <div class="err" id="enErr"></div><button class="btn" id="enOk">حفظ</button>`);
+  $('enOk').onclick = () => {
+    const num = waNum($('enumInp').value);
+    if(num.length < 9){ $('enErr').textContent = 'اكتب الرقم كاملاً'; return; }
+    S.phones = S.phones || {}; S.phones[n] = num; save(); closeSheet(); toast('حُفظ رقم ' + n);
+  };
+}
+function familyMenu(){
+  const def = S.remTo || '';
+  const rows = members().map(n => `<button class="act" data-fam="${esc(n)}"><span class="ic">${n === def ? '⭐' : '👤'}</span>${esc(n)}${ZW}${n === def ? '<span style="margin-inline-start:auto;color:var(--green);font-weight:800;font-size:13px">الافتراضي</span>' : ''}</button>`).join('');
+  sheet('عائلتي', `<p style="margin:0 0 6px;font-size:13px">اضغط اسماً ليصبح الافتراضي لإرسال المقاضي.</p>
+    <div class="acts">${rows || '<p>تظهر الأسماء هنا بعد أن يستخدم أهل البيت التطبيق.</p>'}</div>`);
+  $('actBody').onclick = e => {
+    const b = e.target.closest('[data-fam]'); if(!b) return;
+    S.remTo = b.dataset.fam; save(); toast('الافتراضي: ' + S.remTo); familyMenu();
+  };
+}
+function meMenu(){
+  sheet('تعديل اسمي ومنبهي', `<div class="acts">
+    <button class="act" data-me="name"><span class="ic">✏️</span>تغيير اسمي <span style="margin-inline-start:auto;color:var(--soft)">${esc(S.me||'')}</span></button>
+    <button class="act" data-me="tone"><span class="ic">🎵</span>نغمة جرسي <span style="margin-inline-start:auto;font-size:13px;color:var(--soft)">${(TONES[S.tone||'door']).n}</span></button></div>`);
+  $('actBody').onclick = e => {
+    const a = e.target.closest('[data-me]'); if(!a) return;
+    if(a.dataset.me === 'name'){ closeSheet(); askName(); }
+    if(a.dataset.me === 'tone'){ toneMenu(); }
   };
 }
 function sendFamLink(n){
@@ -759,7 +834,7 @@ function acceptFlag(n){
   S.approved = S.approved || {}; S.devs = S.devs || {}; S.members = S.members || {};
   if(f.k === 'dup'){ S.devs[n] = S.devs[n] || []; if(!S.devs[n].includes(f.dev)) S.devs[n].push(f.dev); }
   else { S.approved[n] = 1; S.members[n] = f.t; S.devs[n] = [f.dev]; }
-  delete S.flags[n]; save(); renderFlags(); toast('تم قبول ' + n); phonesMenu();
+  delete S.flags[n]; save(); renderFlags(); toast('تم قبول ' + n); entrantsMenu();
 }
 function rejectFlag(n){
   if(!S.adminOn) return;
@@ -767,14 +842,14 @@ function rejectFlag(n){
   S.rej = S.rej || []; if(!S.rej.includes(f.dev)) S.rej.push(f.dev);
   delete S.flags[n]; save(); renderFlags();
   toast(f.k === 'dup' ? 'تم التجاهل. إن كان دخيلاً غيّر رمز العائلة' : 'تم التجاهل: لن ينبّه مجدداً');
-  phonesMenu();
+  entrantsMenu();
 }
 function rotateConfirm(){
   if(!S.adminOn) return;
   sheet('تغيير رمز العائلة', `<p style="margin:0 0 8px;font-size:15px">سيُنشأ رمز جديد، والرابط القديم لن يعمل بعد الآن. بعدها ترسل الرابط الجديد لكل فرد من أهل البيت.</p>
     <button class="btn" id="rotOk" style="background:var(--red)">غيّر الرمز</button>
     <button class="btn" id="rotNo" style="background:#8a8175;margin-top:8px">تراجع</button>`);
-  $('rotNo').onclick = () => phonesMenu();
+  $('rotNo').onclick = () => controlMenu();
   $('rotOk').onclick = () => rotateNow();
 }
 async function rotateNow(){
@@ -808,7 +883,7 @@ function confirmHide(name){
     if(norm($('hideInp').value) !== norm(name)){ $('hideErr').textContent = 'الاسم غير مطابق'; return; }
     S.hidden = S.hidden || {}; S.hidden[name] = Date.now();
     if(S.phones) delete S.phones[name];
-    save(); toast('حُذف ' + name); phonesMenu();
+    save(); toast('حُذف ' + name); delPersonMenu();
   };
   $('hideOk').onclick = go; $('hideInp').onkeydown = e => { if(e.key === 'Enter') go(); };
 }
@@ -1443,20 +1518,16 @@ function mainMenu(){
   const inst = standalone ? '' : `<button class="act" data-a="install"><span class="ic">📲</span>ثبّت التطبيق على الجوال</button>`;
   sheet('مقاضي', `<div class="acts">
     ${inst}
-    <button class="act" data-a="share"><span class="ic">📤</span>أرسل الرابط لأهل البيت</button>
-    <button class="act" data-a="phones"><span class="ic">👨‍👩‍👧</span>أهل البيت</button>
-    <button class="act" data-a="remto"><span class="ic">📣</span>لمن أرسل تذكير الواتساب؟</button>
-    <button class="act" data-a="tone"><span class="ic">🎵</span>نغمة جرسي <span style="font-size:13px;color:var(--soft);margin-inline-start:auto">${(TONES[S.tone||'door']).n}</span></button>
-    <button class="act" data-a="settings"><span class="ic">✏️</span>تغيير اسمي</button></div>
+    <button class="act" data-a="control"><span class="ic">🔐</span>التحكم</button>
+    <button class="act" data-a="family"><span class="ic">👨‍👩‍👧</span>عائلتي</button>
+    <button class="act" data-a="me"><span class="ic">✏️</span>تعديل اسمي ومنبهي</button></div>
     <p style="margin:10px 6px 0;font-size:12px">إصدار ${VERSION}</p>`);
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-a]'); if(!a) return;
     if(a.dataset.a === 'install') install();
-    if(a.dataset.a === 'share'){ requireAdmin(() => { closeSheet(); shareLink(); }); }
-    if(a.dataset.a === 'settings'){ closeSheet(); askName(); }
-    if(a.dataset.a === 'phones'){ phonesMenu(); }
-    if(a.dataset.a === 'tone'){ toneMenu(); }
-    if(a.dataset.a === 'remto'){ remToSheet(false); }
+    if(a.dataset.a === 'control') requireAdmin(controlMenu);
+    if(a.dataset.a === 'family') familyMenu();
+    if(a.dataset.a === 'me') meMenu();
   };
 }
 $('menuBtn').onclick = mainMenu;
