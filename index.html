@@ -160,6 +160,8 @@
   .act:active{background:#00000008}
   .act.red{color:var(--red)}
   .act .ic{width:26px;text-align:center;font-size:18px}
+  .sheet .panel{position:relative}
+  .sx{position:absolute;top:10px;left:10px;width:36px;height:36px;border:0;background:transparent;font-size:20px;color:var(--soft,#777);cursor:pointer;border-radius:50%;font-family:inherit}
   .cancel{margin-top:8px;width:100%;border:0;background:#efebe2;color:var(--ink);font:inherit;font-size:16px;padding:13px;border-radius:14px;cursor:pointer}
   .steps{margin:4px 0 0;padding-inline-start:20px;line-height:2;font-size:15px}
   .done .box{background:var(--green);border-color:var(--green)}
@@ -214,7 +216,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V54</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V55</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -273,15 +275,16 @@
 
 <div class="sheet" id="actSheet">
   <div class="panel">
+    <button type="button" class="sx" id="actX" aria-label="إغلاق">✕</button>
     <h2 id="actTitle"></h2>
     <div id="actBody"></div>
-    <button class="cancel" id="actCancel">إلغاء</button>
+    <button class="cancel" id="actCancel">تم</button>
   </div>
 </div>
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 54;
+const VERSION = 55;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -301,6 +304,7 @@ function load(){
   s.me = s.me || '';
   s.code = s.code || '';
   s.last = s.last || 0;         // آخر وقت رسالة مستلمة (ثوانٍ)
+  s.adminOn = false;            // يُقفل عند كل فتح للتطبيق
   return s;
 }
 function save(){
@@ -593,7 +597,7 @@ function checkMember(name, dev, t){
 }
 function renderFlags(){ const d = $('flagDot'); if(d) d.style.display = Object.keys(S.flags || {}).length ? 'block' : 'none'; }
 function famLink(){ return location.origin + location.pathname + '#k=' + S.code; }
-function remLink(){ return S.adminOn ? famLink() : appLink(); }
+function remLink(){ return famLink(); }
 async function pinHash(pin, saltB64){
   const salt = saltB64 ? unb64(saltB64) : crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
@@ -683,7 +687,7 @@ function bellStatus(force){
       <div class="acts">${PHRASES_BELL.map((t,i) => `<button class="act" data-ph="${i}"><span class="ic">💬</span>${esc(t)}</button>`).join('')}</div>`;
   }
   sheet('🔔 ' + (BELL.to ? 'الجرس عند ' + BELL.to : 'الجرس عند الجميع'), html);
-  $('actCancel').textContent = 'إغلاق';
+  $('actCancel').textContent = 'تم';
   $('actBody').onclick = e => {
     const b = e.target.closest('[data-ph]'); if(!b) return;
     const one = missing.length === 1 ? missing[0] : '';
@@ -712,6 +716,7 @@ function flagsBlock(){
   }).join('');
 }
 function controlMenu(){
+  CTRL = true;
   const nFlags = Object.keys(S.flags || {}).length;
   const old = !S.rotAt || Date.now() - S.rotAt > 60*864e5;
   sheet('التحكم', `${old ? '<p class="rotHint">لم تغيّر رمز العائلة منذ مدة طويلة. ننصح بتغييره كل شهرين.</p>' : ''}
@@ -1150,7 +1155,7 @@ function editSheet(k, cat, name, q){
     <label class="lbl">القسم</label>
     <button type="button" class="act" id="edCat" style="margin-top:0"><span class="ic">${c.e}</span>${c.n}<span style="margin-inline-start:auto;color:var(--soft);font-size:13px">تغيير ▾</span></button>
     <button class="btn" id="edSave">💾 حفظ</button>`);
-  $('actCancel').textContent = 'إلغاء';
+  $('actCancel').textContent = 'تم';
   $('edCat').onclick = () => {
     const nm = $('edName').value, qq = $('edQ').value;
     catSheetFor(nm, cat, id => editSheet(k, id, nm, qq));
@@ -1432,8 +1437,13 @@ document.addEventListener('visibilitychange', () => {
 function sheet(title, html){
   $('actTitle').textContent = title; $('actBody').innerHTML = html; $('actSheet').classList.add('show');
 }
-function closeSheet(){ $('actSheet').classList.remove('show'); $('actCancel').textContent = 'إلغاء'; $('actCancel').style.display = ''; if(BELL) BELL.open = false; }
+let CTRL = false;
+function closeSheet(){
+  if(CTRL && $('actTitle').textContent !== 'التحكم'){ controlMenu(); return; }
+  if(CTRL){ CTRL = false; S.adminOn = false; save(); }
+  $('actSheet').classList.remove('show'); $('actCancel').textContent = 'تم'; $('actCancel').style.display = ''; if(BELL) BELL.open = false; }
 $('actCancel').onclick = closeSheet;
+$('actX').onclick = closeSheet;
 $('actSheet').addEventListener('click', e => { if(e.target.id === 'actSheet') closeSheet(); });
 
 function itemMenu(id){
@@ -1459,7 +1469,7 @@ function itemEditSheet(id, cat, name, q){
     <label class="lbl">القسم</label>
     <button type="button" class="act" id="edCat" style="margin-top:0"><span class="ic">${c.e}</span>${c.n}<span style="margin-inline-start:auto;color:var(--soft);font-size:13px">تغيير ▾</span></button>
     <button class="btn" id="edSave">💾 حفظ</button>`);
-  $('actCancel').textContent = 'إلغاء';
+  $('actCancel').textContent = 'تم';
   $('edCat').onclick = () => {
     const nm = $('edName').value, qq = $('edQ').value;
     catSheetFor(nm, cat, cid => itemEditSheet(id, cid, nm, qq));
@@ -1608,7 +1618,7 @@ function sendRem(){
   if(!S.remSet){ remToSheet(true); return; }
   const mine = localStorage.getItem('maqadi.msg') || '';
   const toName = S.remTo || 'الجميع، قروب العائلة';
-  sheet('', `<div class="rhead"><span class="rt">ماذا نرسل لأهل البيت؟</span><button type="button" class="rcancel" data-rm="cancel">إلغاء</button></div>
+  sheet('', `<div class="rhead"><span class="rt">ماذا نرسل لأهل البيت؟</span><button type="button" class="rcancel" data-rm="cancel" aria-label="إغلاق">✕</button></div>
     <div class="rto">(سترسل إلى: <b class="rname">${esc(toName)}</b> — <span class="rlink" data-rm="change">لتغيير المرسل إليه اضغط هنا</span>)</div>
     <div class="rbox"><div class="rlbl">رسالة عامة</div><div class="rmsg">📣 ${esc(REM_MSG)}</div><div class="rnote">مع رابط التطبيق</div><button type="button" class="rgo" data-rm="std">أرسل</button></div>
     <div class="rbox"><div class="rlbl">رسالة خاصة</div><textarea id="myMsg" class="fld" rows="3" placeholder="اكتب رسالتك هنا…">${esc(mine)}</textarea><button type="button" class="rgo" data-rm="mine">أرسل</button></div>`);
