@@ -131,6 +131,9 @@
   .rhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line)}
   .rhead .rt{font-size:18px;font-weight:700;color:var(--ink)}
   .rcancel{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer}
+  .rto{font-size:14px;line-height:1.9;text-align:center;color:var(--ink);margin:0 0 10px}
+  .rname{color:#c62828;font-weight:700}
+  .rlink{color:var(--green);font-weight:700;text-decoration:underline;cursor:pointer}
   .rbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
   .rbox[data-rm]{cursor:pointer}
   .rlbl{font-size:12px;color:var(--soft);margin-bottom:6px;font-weight:700}
@@ -143,6 +146,13 @@
   .wave::after{animation-delay:.9s}
   @keyframes waveMove{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
   @keyframes bellPulse{0%,100%{box-shadow:0 0 0 0 #d62b2b66}50%{box-shadow:0 0 0 6px #d62b2b00}}
+  .flagdot{position:absolute;top:-4px;left:-4px;width:12px;height:12px;border-radius:50%;background:#d62b2b;box-shadow:0 0 0 2px var(--bg,#f4f2ec);animation:flagPulse 1.4s infinite}
+  @keyframes flagPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+  .flagRow{background:#fdecea;border-radius:12px;padding:10px;margin:6px 0}
+  .fbtns{display:flex;gap:8px;flex-wrap:wrap}
+  .ago{font-size:12px;color:var(--soft);font-weight:400}
+  .rotHint{background:#fff7e0;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+  .mbtn{border:1px solid var(--line,#d9d3c4);background:#fff;color:var(--ink,#222);border-radius:10px;padding:8px 12px;font-size:15px;font-family:inherit;cursor:pointer}
   .hmore{border:1px solid var(--line);background:var(--card);border-radius:999px;width:36px;height:34px;display:grid;place-items:center;cursor:pointer;padding:0}
   .hmore svg{width:20px;height:20px;color:var(--ink)}
   .acts{display:flex;flex-direction:column;gap:2px;margin-top:6px}
@@ -204,14 +214,14 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V50</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V52</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
       <button class="hmore" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
     </div>
     <div class="trow">
-      <div class="mbox"><button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯<span class="mbadge" id="mBadge"></span></button></div>
+      <div class="mbox"><button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯<span class="mbadge" id="mBadge"></span><span class="flagdot" id="flagDot" style="display:none"></span></button></div>
       <div class="tabs" id="tabsBox">
       <button class="tab on" id="curTab" aria-label="اللسان الحالي"></button>
       <button type="button" class="pbtn" id="openAdd" aria-label="إضافة">+</button>
@@ -271,7 +281,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 50;
+const VERSION = 52;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -472,7 +482,7 @@ function connect(){
     let p; try{ p = await open_(m.message); }catch(_){ save(); return; }
     if(!p || p.dev === S.dev) { save(); return; }
     const live = m.time >= connectAt - 3;
-    if(p.me){ S.members = S.members || {}; S.members[p.me] = Math.max(S.members[p.me] || 0, m.time*1000); }
+    if(p.me && checkMember(p.me, p.dev, m.time)){ S.members = S.members || {}; S.members[p.me] = Math.max(S.members[p.me] || 0, m.time*1000); }
     if(p.k === 'back'){ if(p.to === S.me) bellBack(p); return; }
     if(p.k === 'bell'){ save(); if(Date.now()/1000 - m.time < 180 && (!p.to || p.to === S.me)) ringIn(p); return; }
     let kinds = [];
@@ -556,6 +566,32 @@ function members(){
   const hid = S.hidden || {}, seen = S.members || {};
   return [...set].filter(n => !hid[n] || (seen[n] || 0) > hid[n]).sort((a,b) => a.localeCompare(b, 'ar'));
 }
+/* ===== من يدخل: اسم جديد أو اسم مكرر ===== */
+function famKnown(n){ return !!((S.approved||{})[n] || (S.members||{})[n] || (S.phones||{})[n]); }
+function flagsChanged(n){
+  save(); renderFlags();
+  toast(S.flags[n].k === 'dup' ? 'تنبيه: اسم «' + n + '» دخل من جهاز ثانٍ' : 'دخل جهاز جديد باسم «' + n + '»');
+}
+function checkMember(name, dev, t){
+  S.approved = S.approved || {}; S.devs = S.devs || {}; S.flags = S.flags || {}; S.rej = S.rej || [];
+  if(S.rej.includes(dev)) return false;
+  // جهاز فارغ لم يعرف أحداً بعد: يسجّل الأسماء بلا تنبيه
+  if(!Object.keys(S.members || {}).length && !Object.keys(S.approved).length){
+    S.devs[name] = S.devs[name] || [];
+    if(!S.devs[name].includes(dev)) S.devs[name].push(dev);
+    return true;
+  }
+  if(!famKnown(name)){
+    if(!S.flags[name]){ S.flags[name] = {k:'new', dev, t: t*1000}; flagsChanged(name); }
+    return false;
+  }
+  const ds = S.devs[name] = S.devs[name] || [];
+  if(!ds.length){ ds.push(dev); return true; }
+  if(!ds.includes(dev) && !S.flags[name]){ S.flags[name] = {k:'dup', dev, t: t*1000}; flagsChanged(name); }
+  return true;
+}
+function renderFlags(){ const d = $('flagDot'); if(d) d.style.display = Object.keys(S.flags || {}).length ? 'block' : 'none'; }
+function famLink(){ return location.origin + location.pathname + '#k=' + S.code; }
 function waNum(n){
   n = (n||'').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
   if(n.startsWith('00')) n = n.slice(2);
@@ -617,7 +653,7 @@ function bellStatus(force){
     const b = e.target.closest('[data-ph]'); if(!b) return;
     const one = missing.length === 1 ? missing[0] : '';
     if(one && $('bellNum')){ const v = waNum($('bellNum').value); if(v.length >= 9){ S.phones = S.phones || {}; S.phones[one] = v; save(); } }
-    const msg = '🔔 ' + PHRASES_BELL[+b.dataset.ph] + '\n— ' + S.me + '\n' + appLink();
+    const msg = '🔔 ' + PHRASES_BELL[+b.dataset.ph] + '\n— ' + S.me + '\n' + famLink();
     const num = one && (S.phones||{})[one];
     closeSheet(); BELL = null;
     location.href = (num ? 'https://wa.me/' + num : 'https://wa.me/') + '?text=' + encodeURIComponent(msg);
@@ -634,12 +670,85 @@ function ringIn(p){
 function phonesMenu(){
   const ms = members();
   const ph = S.phones || {};
+  const fl = S.flags || {};
+  const seen = S.members || {};
+  const flagsHtml = Object.keys(fl).map(n => {
+    const f = fl[n];
+    const txt = f.k === 'dup' ? 'اسم مكرر من جهاز آخر' : 'دخل جهاز جديد ليس من أهل البيت المعروفين';
+    const ok = f.k === 'dup' ? 'هو نفسه' : 'قبول';
+    return `<div class="flagRow"><p style="margin:0 0 6px"><b>${esc(n)}</b> — ${txt} <span class="ago">${ago(f.t)}</span></p><div class="fbtns"><button type="button" class="mbtn" data-fok="${esc(n)}">${ok}</button><button type="button" class="mbtn" data-frej="${esc(n)}">ليس منهم</button></div></div>`;
+  }).join('');
+  const rows = ms.map(n => `<label class="lbl">${esc(n)}${ZW}${seen[n] ? ` <span class="ago">آخر دخول ${ago(seen[n])}</span>` : ''}</label><div style="display:flex;gap:8px;align-items:center"><input class="fld pnum" style="margin-top:0" data-n="${esc(n)}" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" value="${esc(ph[n]||'')}"><button type="button" class="more" data-send="${esc(n)}" aria-label="أرسل الرابط" style="font-size:20px;line-height:1">📲</button><button type="button" class="more" data-hide="${esc(n)}" aria-label="حذف" style="font-size:20px;line-height:1">🗑️</button></div>`).join('');
+  const old = ms.length && (!S.rotAt || Date.now() - S.rotAt > 60*864e5);
   sheet('أهل البيت', `<p style="margin:0 0 6px;font-size:13px">أرقام الواتساب تُحفظ في جوالك فقط.</p>
-    ${ms.map(n => `<label class="lbl">${esc(n)}${ZW}</label><div style="display:flex;gap:8px;align-items:center"><input class="fld pnum" style="margin-top:0" data-n="${esc(n)}" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" value="${esc(ph[n]||'')}"><button type="button" class="more" data-hide="${esc(n)}" aria-label="حذف" style="font-size:20px;line-height:1">🗑️</button></div>`).join('') || '<p>تظهر الأسماء هنا بعد أن يستخدم أهل البيت التطبيق.</p>'}
+    ${flagsHtml}
+    ${rows || '<p>تظهر الأسماء هنا بعد أن يستخدم أهل البيت التطبيق.</p>'}
+    ${old ? '<p class="rotHint">لم تغيّر رمز العائلة منذ مدة طويلة. ننصح بتغييره كل شهرين.</p>' : ''}
+    <div class="addPerson"><label class="lbl">إضافة شخص من العائلة</label><input id="apName" class="fld" autocomplete="off" placeholder="الاسم"><input id="apNum" class="fld" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" style="margin-top:6px"><button type="button" class="mbtn" id="apAdd" style="margin-top:8px;width:100%">إضافة</button></div>
+    <button type="button" class="mbtn" id="rotBtn" style="width:100%;margin-bottom:8px">تغيير رمز العائلة</button>
     <button class="btn" id="phSave">حفظ</button>`);
   const keep = () => { S.phones = {}; document.querySelectorAll('.pnum').forEach(i => { const v = waNum(i.value); if(v.length >= 9) S.phones[i.dataset.n] = v; }); save(); };
+  $('apAdd').onclick = () => {
+    const name = $('apName').value.trim(); const num = waNum($('apNum').value);
+    if(!name){ toast('اكتب الاسم أولاً'); return; }
+    if(num.length < 9){ toast('اكتب الرقم كاملاً'); return; }
+    keep(); S.phones[name] = num; if(S.hidden) delete S.hidden[name]; save(); toast('أُضيف ' + name); phonesMenu();
+  };
   $('phSave').onclick = () => { keep(); closeSheet(); toast('حُفظ'); };
-  $('actBody').onclick = e => { const h = e.target.closest('[data-hide]'); if(h){ keep(); confirmHide(h.dataset.hide); } };
+  $('actBody').onclick = e => {
+    const h = e.target.closest('[data-hide]'); if(h){ keep(); confirmHide(h.dataset.hide); return; }
+    const sd = e.target.closest('[data-send]'); if(sd){ keep(); sendFamLink(sd.dataset.send); return; }
+    const fo = e.target.closest('[data-fok]'); if(fo){ keep(); acceptFlag(fo.dataset.fok); return; }
+    const fr = e.target.closest('[data-frej]'); if(fr){ keep(); rejectFlag(fr.dataset.frej); return; }
+    if(e.target.closest('#rotBtn')){ keep(); rotateConfirm(); }
+  };
+}
+function sendFamLink(n){
+  const num = waNum((S.phones || {})[n] || '');
+  if(num.length < 9){ toast('اكتب رقمه أولاً ثم اضغط 📲'); return; }
+  const text = 'مرحباً ' + n + '، هذه قائمة مقاضي للبيت. افتح الرابط في كروم أو سفاري، ثم أضفه إلى الشاشة الرئيسية:\n' + famLink();
+  location.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent(text);
+}
+function acceptFlag(n){
+  const f = (S.flags || {})[n]; if(!f) return;
+  S.approved = S.approved || {}; S.devs = S.devs || {}; S.members = S.members || {};
+  if(f.k === 'dup'){ S.devs[n] = S.devs[n] || []; if(!S.devs[n].includes(f.dev)) S.devs[n].push(f.dev); }
+  else { S.approved[n] = 1; S.members[n] = f.t; S.devs[n] = [f.dev]; }
+  delete S.flags[n]; save(); renderFlags(); toast('تم قبول ' + n); phonesMenu();
+}
+function rejectFlag(n){
+  const f = (S.flags || {})[n]; if(!f) return;
+  S.rej = S.rej || []; if(!S.rej.includes(f.dev)) S.rej.push(f.dev);
+  delete S.flags[n]; save(); renderFlags();
+  toast(f.k === 'dup' ? 'تم التجاهل. إن كان دخيلاً غيّر رمز العائلة' : 'تم التجاهل: لن ينبّه مجدداً');
+  phonesMenu();
+}
+function rotateConfirm(){
+  sheet('تغيير رمز العائلة', `<p style="margin:0 0 8px;font-size:15px">سيُنشأ رمز جديد، والرابط القديم لن يعمل بعد الآن. بعدها ترسل الرابط الجديد لكل فرد من أهل البيت.</p>
+    <button class="btn" id="rotOk" style="background:var(--red)">غيّر الرمز</button>
+    <button class="btn" id="rotNo" style="background:#8a8175;margin-top:8px">تراجع</button>`);
+  $('rotNo').onclick = () => phonesMenu();
+  $('rotOk').onclick = () => rotateNow();
+}
+async function rotateNow(){
+  S.code = rid(12); S.last = 0; S.rotAt = Date.now(); S.rej = []; S.flags = {};
+  save(); renderFlags();
+  history.replaceState(null, '', location.pathname + '#k=' + S.code);
+  await setupKey(S.code); connect();
+  sendRotList();
+}
+function sendRotList(){
+  const ph = S.phones || {};
+  const names = Object.keys(ph).filter(n => ph[n]);
+  const rows = names.map(n => `<div class="flagRow"><b>${esc(n)}</b> <button type="button" class="more" data-rsend="${esc(n)}">📲 أرسل الرابط الجديد</button></div>`).join('')
+    || '<p>لا توجد أرقام محفوظة. أضف الأرقام في «أهل البيت» ثم غيّر الرمز من جديد.</p>';
+  sheet('الرمز الجديد جاهز', `<p style="margin:0 0 6px;font-size:14px">أرسل الرابط الجديد لكل فرد من أهل البيت. من لم يصله الرابط الجديد سيخرج من القائمة.</p>${rows}
+    <button class="btn" id="rotDone">تم</button>`);
+  $('actBody').onclick = e => {
+    const r = e.target.closest('[data-rsend]');
+    if(r){ const num = waNum(ph[r.dataset.rsend] || ''); location.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent('هذا الرابط الجديد لقائمة مقاضي للبيت (تغيّر الرمز للأمان). افتحه في كروم أو سفاري وأضفه إلى الشاشة الرئيسية:\n' + famLink()); return; }
+    if(e.target.closest('#rotDone')){ closeSheet(); toast('تم تغيير الرمز'); }
+  };
 }
 function confirmHide(name){
   sheet('حذف عضو', `<p style="margin:0 0 6px;font-size:15px;color:var(--ink)">للحذف اكتب اسم العضو: <b>${esc(name)}</b>${ZW}</p>
@@ -1378,7 +1487,9 @@ function waUrl(text){
 function sendRem(){
   if(!S.remSet){ remToSheet(true); return; }
   const mine = localStorage.getItem('maqadi.msg') || '';
+  const toName = S.remTo || 'الجميع، قروب العائلة';
   sheet('', `<div class="rhead"><span class="rt">ماذا نرسل لأهل البيت؟</span><button type="button" class="rcancel" data-rm="cancel">إلغاء</button></div>
+    <div class="rto">(سترسل إلى: <b class="rname">${esc(toName)}</b> — <span class="rlink" data-rm="change">لتغيير المرسل إليه اضغط هنا</span>)</div>
     <div class="rbox"><div class="rlbl">رسالة عامة</div><div class="rmsg">📣 ${esc(REM_MSG)}</div><div class="rnote">مع رابط التطبيق</div><button type="button" class="rgo" data-rm="std">أرسل</button></div>
     <div class="rbox"><div class="rlbl">رسالة خاصة</div><textarea id="myMsg" class="fld" rows="3" placeholder="اكتب رسالتك هنا…">${esc(mine)}</textarea><button type="button" class="rgo" data-rm="mine">أرسل</button></div>`);
   $('actTitle').textContent = '';
@@ -1387,9 +1498,10 @@ function sendRem(){
   $('actBody').onclick = e => {
     const b = e.target.closest('[data-rm]'); if(!b) return;
     if(b.dataset.rm === 'cancel'){ closeSheet(); return; }
+    if(b.dataset.rm === 'change'){ remToSheet(true); return; }
     if(b.dataset.rm === 'std'){
       S.remAsk = true; save(); closeSheet();
-      location.href = waUrl(REM_MSG + '\n' + appLink());
+      location.href = waUrl(REM_MSG + '\n' + famLink());
       return;
     }
     let text = $('myMsg').value.trim();
@@ -1423,7 +1535,7 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
   if(!S.code){ S.code = rid(12); save(); }                                               // أول جهاز: رمز تلقائي خفي
   // يبقى الرمز في الرابط ليحتفظ به الآيفون عند الإضافة للشاشة الرئيسية
   if(!m || c !== S.code) history.replaceState(null, '', location.pathname + '#k=' + S.code);
-  showName(); render();
+  showName(); render(); renderFlags();
   setTimeout(askSent, 1500);
   await setupKey(S.code); connect();
   if(!S.me) askName();
