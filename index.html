@@ -152,6 +152,7 @@
   .fbtns{display:flex;gap:8px;flex-wrap:wrap}
   .ago{font-size:12px;color:var(--soft);font-weight:400}
   .rotHint{background:#fff7e0;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+  .warnBar{display:block;width:100%;margin:8px 0 0;padding:10px 12px;border-radius:12px;border:0;background:#fdecea;color:#8a1f1f;font:inherit;font-size:14px;text-align:center;cursor:pointer}
   .savBox{display:block;width:100%;margin:8px 0;padding:12px;border-radius:14px;border:1px dashed #cfc7b6;background:#fff;font:inherit;font-size:15px;color:var(--ink,#222);cursor:pointer;text-align:center}
   .mbtn{border:1px solid var(--line,#d9d3c4);background:#fff;color:var(--ink,#222);border-radius:10px;padding:8px 12px;font-size:15px;font-family:inherit;cursor:pointer}
   .hmore{border:1px solid var(--line);background:var(--card);border-radius:999px;width:36px;height:34px;display:grid;place-items:center;cursor:pointer;padding:0}
@@ -217,7 +218,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V56</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V57</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -285,7 +286,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 56;
+const VERSION = 57;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -941,7 +942,10 @@ function addItem(name, q, forceL, g, forceK){
   q = (q||'').replace(/\s+/g,' ').trim();
   const k = norm(name), now = Date.now();
   if(!q && S.counts[k] && S.counts[k].q) q = S.counts[k].q;
-  const same = Object.values(S.items).filter(it => !it.d && norm(it.n) === k);
+  const K = forceK !== undefined ? forceK : (TAB === 'kash' ? 1 : 0);
+  const L = K ? 0 : (forceL !== undefined ? forceL : (TAB === 'long' ? 1 : 0));
+  const scope = K ? 'kash' : (L ? 'long' : 'day');
+  const same = Object.values(S.items).filter(it => !it.d && norm(it.n) === k && listOf(it) === scope);
   const open = same.find(it => !it.s);
   if(open){                                   // موجود ولم يُشترَ: لا تكرار — تُحدّث الكمية فقط
     const changed = q && q !== (open.q||'');
@@ -951,8 +955,6 @@ function addItem(name, q, forceL, g, forceK){
     else toast((changed ? 'حُدّثت الكمية — ' : '') + 'موجود' + where);
     return;
   }
-  const K = forceK !== undefined ? forceK : (TAB === 'kash' ? 1 : 0);
-  const L = K ? 0 : (forceL !== undefined ? forceL : (TAB === 'long' ? 1 : 0));
   const old = same[0];                         // مشطوب سابقاً: يعود بدل التكرار
   const it = old ? {...old, n:name, q, s:0, b:'', p:'', a:S.me, L, K, c:now, t:now}
                  : {id: rid(7), n:name, q, s:0, d:0, a:S.me, b:'', L, K, c:now, t:now, g: (S.counts[k] && S.counts[k].g) || guessCat(name)};
@@ -1081,7 +1083,7 @@ function render(newIds){
     ? (prev.length ? `<div class="empty" style="margin:26px 0 10px"><b>✨</b>لا جديد لليوم</div>` : `<div class="empty"><b>🛒</b>لا مقاضي لليوم<br>اكتب ما تحتاجه فيظهر عند الجميع فوراً</div><div class="hintRed">لشطب الغرض أو إعادته اضغط مرتين متتاليتين</div>`)
     : TAB === 'kash' ? `<div class="empty"><b>🏕️</b>لا أغراض للكشتة<br>أضف هنا ما تحتاجه للكشتة أو العزومة</div>`
     : `<div class="empty"><b>📋</b>لا مقاضي طويلة<br>أضف هنا ما يُشترى لاحقاً أو على مهل</div>`;
-  $('active').innerHTML = savBoxHtml() + (top.length ? R(top) : emptyMsg);
+  $('active').innerHTML = otherWarnHtml() + savBoxHtml() + (top.length ? R(top) : emptyMsg);
   $('doneWrap').innerHTML =
     (prev.length ? `<div class="sec">مقاضي سابقة (${prev.length})&zwnj;<span style="font-weight:500;font-size:12px;margin-inline-start:6px">(اضغط مرتين لنقله إلى اليوم)</span></div>` + R(prev) : '') +
     (done.length ? `<div class="sec">المشطوبات (${done.length})<div class="sp"></div><button class="clear" id="clearBtn">مسح المشطوب</button></div>` + R(done) : '');
@@ -1138,8 +1140,6 @@ function savedMenu(k){
   const o = Object.values(S.items).find(it => !it.d && !it.s && norm(it.n) === k);
   const c = catOf(v);
   sheet(v.n, `<div class="acts">
-      <button class="act" data-a="day"><span class="ic">📅</span>${o && !o.L ? 'موجود في مقاضي اليوم' : 'أضف لمقاضي اليوم'}</button>
-      <button class="act" data-a="long"><span class="ic">📋</span>${o && o.L ? 'موجود في المقاضي الطويلة' : 'أضف للمقاضي الطويلة'}</button>
       <button class="act" data-a="edit"><span class="ic">✏️</span>تعديل</button>
       <button class="act red" data-a="forget"><span class="ic">🗑️</span>حذف من المحفوظات</button></div>`);
   $('actTitle').innerHTML = `${nameHTML(v.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
@@ -1203,6 +1203,7 @@ function flash(id, msg){
 }
 document.addEventListener('click', e => {
   if(e.target.closest('#savBox')){ savedSheet(); return; }
+  if(e.target.closest('#warnOther')){ const o = Object.values(S.items).find(it => !it.d && !it.s && listOf(it) !== 'day' && dayKey(added(it)) === dayKey(Date.now())); switchTo(o ? listOf(o) : 'kash'); return; }
   const d = e.target.closest('[data-more]'); if(d){ e.stopPropagation(); itemMenu(d.dataset.more); return; }
   if(e.target.id === 'clearBtn'){ clearDone(); return; }
   const ad = e.target.closest('.item[data-addsaved]'); if(ad){ addSaved(ad.dataset.addsaved, ad.dataset.addq); return; }
@@ -1289,7 +1290,7 @@ function suggest(){
   if(!q || SEL){ box.innerHTML = ''; return; }
   const live = Object.values(S.items).filter(it => !it.d);
   const starts = it => norm(it.n).startsWith(q) || norm(it.n).includes(' ' + q);
-  const found = live.filter(it => norm(it.n).includes(q))
+  const found = live.filter(it => inTab(it) && norm(it.n).includes(q))
     .sort((a,b) => (a.s - b.s) || (starts(b) - starts(a)) || abc(a,b)).slice(0, 6);
   const have = new Set(live.map(it => norm(it.n)));
   const hist = Object.entries(S.counts)
@@ -1451,6 +1452,15 @@ $('actCancel').onclick = closeSheet;
 $('actX').onclick = closeSheet;
 $('actSheet').addEventListener('click', e => { if(e.target.id === 'actSheet') closeSheet(); });
 
+function otherWarnHtml(){
+  if(TAB !== 'day') return '';
+  const today = dayKey(Date.now());
+  const live = Object.values(S.items).filter(it => !it.d && !it.s && listOf(it) !== 'day' && dayKey(added(it)) === today);
+  if(!live.length) return '';
+  const k = live.filter(it => listOf(it) === 'kash').length, l = live.filter(it => listOf(it) === 'long').length;
+  const parts = [k ? `${k} في الكشتة` : '', l ? `${l} في الطويلة` : ''].filter(Boolean).join(' و');
+  return `<button type="button" class="warnBar" id="warnOther">أُضيف اليوم ${parts} — اضغط للعرض</button>`;
+}
 function savBoxHtml(){
   const n = Object.values(S.counts).filter(v => inScope(v, TAB)).length;
   return `<button type="button" class="savBox" id="savBox">🗂️ ${LIST_SAVED[TAB]} <span class="cnt">${n}</span></button>`;
@@ -1481,7 +1491,7 @@ function itemMenu(id){
   const it = S.items[id]; if(!it) return;
   const c = catOf(it);
   sheet(it.n, `<div class="acts">
-    <button class="act" data-a="move"><span class="ic">${it.L ? '📅' : '📋'}</span>${it.L ? 'نقل لمقاضي اليوم' : 'نقل للمقاضي الطويلة'}</button>
+    ${it.K ? '' : `<button class="act" data-a="move"><span class="ic">${it.L ? '📅' : '📋'}</span>${it.L ? 'نقل لمقاضي اليوم' : 'نقل للمقاضي الطويلة'}</button>`}
     <button class="act" data-a="edit"><span class="ic">✏️</span>تعديل</button>
     <button class="act red" data-a="del"><span class="ic">🗑️</span>حذف من القائمة</button></div>`);
   $('actTitle').innerHTML = `${nameHTML(it.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
