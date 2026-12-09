@@ -152,6 +152,7 @@
   .fbtns{display:flex;gap:8px;flex-wrap:wrap}
   .ago{font-size:12px;color:var(--soft);font-weight:400}
   .rotHint{background:#fff7e0;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+  .savBox{display:block;width:100%;margin:8px 0;padding:12px;border-radius:14px;border:1px dashed #cfc7b6;background:#fff;font:inherit;font-size:15px;color:var(--ink,#222);cursor:pointer;text-align:center}
   .mbtn{border:1px solid var(--line,#d9d3c4);background:#fff;color:var(--ink,#222);border-radius:10px;padding:8px 12px;font-size:15px;font-family:inherit;cursor:pointer}
   .hmore{border:1px solid var(--line);background:var(--card);border-radius:999px;width:36px;height:34px;display:grid;place-items:center;cursor:pointer;padding:0}
   .hmore svg{width:20px;height:20px;color:var(--ink)}
@@ -216,7 +217,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V55</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V56</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -234,7 +235,7 @@
     <div id="tabStore" hidden>
       <button class="tab on" data-tab="day">مقاضي اليوم&zwnj; <span class="cnt" id="cntDay">0</span><span class="newdot" id="newDay"></span></button>
       <button class="tab" data-tab="long">مقاضي طويلة&zwnj; <span class="cnt" id="cntLong">0</span><span class="newdot" id="newLong"></span></button>
-      <button class="tab" data-tab="saved">المحفوظات&zwnj; <span class="cnt" id="cntSaved">0</span></button>
+      <button class="tab" data-tab="kash">كشتة (عزومة)&zwnj; <span class="cnt" id="cntKash">0</span></button>
     </div>
     <div class="find" id="findBox"><input id="findInp" placeholder="ابحث في المحفوظات…" autocomplete="off"></div>
     <div class="selhint" id="selHint"></div>
@@ -284,7 +285,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 55;
+const VERSION = 56;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -320,10 +321,12 @@ function norm(s){
     .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
     .replace(/\s+/g,' ').trim().toLowerCase();
 }
-function bump(name){
+function bump(name, sc){
   const k = norm(name); if(!k) return;
   const c = S.counts[k] || {n:name, c:0};
-  c.c++; c.n = name.trim(); S.counts[k] = c;
+  c.c++; c.n = name.trim();
+  if(sc){ if(!c.sc) c.sc = [sc]; else if(!c.sc.includes(sc)) c.sc.push(sc); }
+  S.counts[k] = c;
 }
 
 /* ===== الأقسام والألوان ===== */
@@ -429,14 +432,14 @@ function apply(it){
   if(!ex){
     if(it.t < Date.now() - KEEP_DELETED_DAYS*864e5) return null;
     S.items[it.id] = it;
-    if(!it.d) bump(it.n);
+    if(!it.d) bump(it.n, listOf(it));
     learnCat(it);
     return it.d ? null : (it.s ? 'strike' : 'add');
   }
   if(it.t > ex.t || (it.t === ex.t && JSON.stringify(it) > JSON.stringify(ex))){
     S.items[it.id] = it; learnCat(it);
     if(it.d && !ex.d) return 'del';
-    if(!it.d && ex.d){ bump(it.n); return 'add'; }
+    if(!it.d && ex.d){ bump(it.n, listOf(it)); return 'add'; }
     if(it.s && !ex.s) return 'strike';
     if(!it.s && ex.s) return 'add';
     return 'edit';
@@ -923,13 +926,17 @@ async function notify(title, body){
 /* ===== الأفعال ===== */
 let TAB = 'day';
 const isLong = it => !!it.L;
-const inTab = it => TAB === 'long' ? isLong(it) : !isLong(it);
+function listOf(it){ return it.K ? 'kash' : (it.L ? 'long' : 'day'); }
+const LIST_NAMES = {day:'مقاضي اليوم', kash:'كشتة (عزومة)', long:'مقاضي طويلة'};
+const LIST_SAVED = {day:'محفوظات اليوم', kash:'محفوظات الكشتة', long:'محفوظات طويلة الأجل'};
+const inScope = (v, sc) => !v.sc || v.sc.includes(sc);
+const inTab = it => listOf(it) === TAB;
 function dayKey(ts){ const d = new Date(ts); return d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate(); }
 const added = it => it.c || it.t;
 const abc = (a,b) => norm(a.n).localeCompare(norm(b.n), 'ar');
 function activeByName(k){ return Object.values(S.items).find(it=>!it.d && inTab(it) && norm(it.n)===k); }
-const tabName = it => it.L ? 'المقاضي الطويلة' : 'مقاضي اليوم';
-function addItem(name, q, forceL, g){
+const tabName = it => LIST_NAMES[listOf(it)];
+function addItem(name, q, forceL, g, forceK){
   name = name.replace(/\s+/g,' ').trim(); if(!name) return;
   q = (q||'').replace(/\s+/g,' ').trim();
   const k = norm(name), now = Date.now();
@@ -944,17 +951,18 @@ function addItem(name, q, forceL, g){
     else toast((changed ? 'حُدّثت الكمية — ' : '') + 'موجود' + where);
     return;
   }
-  const L = forceL !== undefined ? forceL : (TAB === 'long' ? 1 : 0);
+  const K = forceK !== undefined ? forceK : (TAB === 'kash' ? 1 : 0);
+  const L = K ? 0 : (forceL !== undefined ? forceL : (TAB === 'long' ? 1 : 0));
   const old = same[0];                         // مشطوب سابقاً: يعود بدل التكرار
-  const it = old ? {...old, n:name, q, s:0, b:'', p:'', a:S.me, L, c:now, t:now}
-                 : {id: rid(7), n:name, q, s:0, d:0, a:S.me, b:'', L, c:now, t:now, g: (S.counts[k] && S.counts[k].g) || guessCat(name)};
+  const it = old ? {...old, n:name, q, s:0, b:'', p:'', a:S.me, L, K, c:now, t:now}
+                 : {id: rid(7), n:name, q, s:0, d:0, a:S.me, b:'', L, K, c:now, t:now, g: (S.counts[k] && S.counts[k].g) || guessCat(name)};
   if(g) it.g = g;
-  bump(name);
+  bump(name, listOf(it));
   if(g && S.counts[k]) S.counts[k].g = g;
   noteAdd();
   S.items[it.id] = it; save(); render([it.id]); sendOp(it);
 }
-function isPrev(it){ return !it.d && !it.s && !it.L && dayKey(added(it)) !== dayKey(Date.now()); }
+function isPrev(it){ return !it.d && !it.s && !it.L && !it.K && dayKey(added(it)) !== dayKey(Date.now()); }
 function toggle(id){
   const ex = S.items[id]; if(!ex) return;
   const now = Date.now();
@@ -1045,15 +1053,15 @@ function render(newIds){
   newIds = newIds || [];
   renderRem(); renderBell();
   const all = Object.values(S.items).filter(it=>!it.d);
-  $('cntDay').textContent = all.filter(it=>!it.s && !isLong(it)).length;
-  $('cntLong').textContent = all.filter(it=>!it.s && isLong(it)).length;
+  $('cntDay').textContent = all.filter(it=>!it.s && listOf(it)==='day').length;
+  $('cntLong').textContent = all.filter(it=>!it.s && listOf(it)==='long').length;
+  $('cntKash').textContent = all.filter(it=>!it.s && listOf(it)==='kash').length;
   const F = S.fresh || {};
   for(const id in F){ const it = S.items[id]; if(!it || it.d || it.s) delete F[id]; }
-  const nd = all.filter(it => F[it.id] && !isLong(it)).length, nl = all.filter(it => F[it.id] && isLong(it)).length;
+  const nd = all.filter(it => F[it.id] && listOf(it)==='day').length, nl = all.filter(it => F[it.id] && listOf(it)==='long').length;
   $('newDay').textContent = nd || ''; $('newDay').style.display = nd ? '' : 'none';
   $('newLong').textContent = nl || ''; $('newLong').style.display = nl ? '' : 'none';
   scheduleSeen();
-  $('cntSaved').textContent = Object.keys(S.counts).length;
   updateCur();
   const sl = S.sort === 'cat' ? '🎨<small>فرز</small>' : 'az<small>فرز</small>';
   $('sortBtn').innerHTML = sl;
@@ -1071,8 +1079,9 @@ function render(newIds){
   if(TAB === 'day'){ const today = dayKey(Date.now()); top = act.filter(it=>dayKey(added(it)) === today); prev = act.filter(it=>dayKey(added(it)) !== today); }
   const emptyMsg = TAB === 'day'
     ? (prev.length ? `<div class="empty" style="margin:26px 0 10px"><b>✨</b>لا جديد لليوم</div>` : `<div class="empty"><b>🛒</b>لا مقاضي لليوم<br>اكتب ما تحتاجه فيظهر عند الجميع فوراً</div><div class="hintRed">لشطب الغرض أو إعادته اضغط مرتين متتاليتين</div>`)
+    : TAB === 'kash' ? `<div class="empty"><b>🏕️</b>لا أغراض للكشتة<br>أضف هنا ما تحتاجه للكشتة أو العزومة</div>`
     : `<div class="empty"><b>📋</b>لا مقاضي طويلة<br>أضف هنا ما يُشترى لاحقاً أو على مهل</div>`;
-  $('active').innerHTML = top.length ? R(top) : emptyMsg;
+  $('active').innerHTML = savBoxHtml() + (top.length ? R(top) : emptyMsg);
   $('doneWrap').innerHTML =
     (prev.length ? `<div class="sec">مقاضي سابقة (${prev.length})&zwnj;<span style="font-weight:500;font-size:12px;margin-inline-start:6px">(اضغط مرتين لنقله إلى اليوم)</span></div>` + R(prev) : '') +
     (done.length ? `<div class="sec">المشطوبات (${done.length})<div class="sp"></div><button class="clear" id="clearBtn">مسح المشطوب</button></div>` + R(done) : '');
@@ -1142,8 +1151,8 @@ function savedMenu(k){
     const L = act === 'long' ? 1 : 0;
     closeSheet();
     if(o && !!o.L === !!L){ toast('موجود في ' + tabName(o)); return; }
-    if(o){ const it = {...o, L, c: L ? added(o) : Date.now(), t: Date.now()}; S.items[o.id] = it; save(); render(); sendOp(it); toast('نُقل إلى ' + tabName(it)); return; }
-    addItem(v.n, v.q || '', L);
+    if(o){ const it = {...o, L, K: 0, c: L ? added(o) : Date.now(), t: Date.now()}; S.items[o.id] = it; save(); render(); sendOp(it); toast('نُقل إلى ' + tabName(it)); return; }
+    addItem(v.n, v.q || '', L, undefined, 0);
     toast('أُضيف إلى ' + (L ? 'المقاضي الطويلة' : 'مقاضي اليوم'));
   };
 }
@@ -1193,6 +1202,7 @@ function flash(id, msg){
   toast(msg || 'موجود في القائمة');
 }
 document.addEventListener('click', e => {
+  if(e.target.closest('#savBox')){ savedSheet(); return; }
   const d = e.target.closest('[data-more]'); if(d){ e.stopPropagation(); itemMenu(d.dataset.more); return; }
   if(e.target.id === 'clearBtn'){ clearDone(); return; }
   const ad = e.target.closest('.item[data-addsaved]'); if(ad){ addSaved(ad.dataset.addsaved, ad.dataset.addq); return; }
@@ -1283,10 +1293,10 @@ function suggest(){
     .sort((a,b) => (a.s - b.s) || (starts(b) - starts(a)) || abc(a,b)).slice(0, 6);
   const have = new Set(live.map(it => norm(it.n)));
   const hist = Object.entries(S.counts)
-    .filter(([k,v]) => (k.startsWith(q) || k.includes(' ' + q)) && !have.has(k))
+    .filter(([k,v]) => (k.startsWith(q) || k.includes(' ' + q)) && !have.has(k) && inScope(v, TAB))
     .sort((a,b) => (b[1].c - a[1].c) || a[0].localeCompare(b[0], 'ar')).slice(0, 6);
   box.innerHTML = qtyChip($('inp').value) +
-    found.map(it => `<button type="button" class="chip ex" data-id="${it.id}">${nameHTML(it.n)}${ZW}${it.q ? `<span class="cq">${esc(it.q)}</span>` : ''}<span class="tg ${it.L?'l':''}">${it.s ? '✓ مشطوب' : (it.L ? 'طويلة' : 'اليوم')}</span></button>`).join('') +
+    found.map(it => `<button type="button" class="chip ex" data-id="${it.id}">${nameHTML(it.n)}${ZW}${it.q ? `<span class="cq">${esc(it.q)}</span>` : ''}<span class="tg ${it.L?'l':''}">${it.s ? '✓ مشطوب' : (it.K ? 'كشتة' : it.L ? 'طويلة' : 'اليوم')}</span></button>`).join('') +
     hist.map(([k,v]) => `<button type="button" class="chip" data-s="${esc(v.n)}">${nameHTML(v.n)}</button>`).join('');
   box.style.display = (box.innerHTML && !SUG_OFF && ADD_OPEN) ? 'flex' : 'none';
   if(box.style.display === 'flex') box.style.top = ($('inp').offsetTop + $('inp').offsetHeight + 6) + 'px';
@@ -1312,8 +1322,8 @@ function updateSel(){
   const ex = S.items[SEL]; setSel(null); if(!ex) return;
   const q = $('qin').value.replace(/\s+/g,' ').trim(), now = Date.now();
   if(ex.s){
-    const it = {...ex, q, s:0, b:'', p:'', a:S.me, L: TAB === 'long' ? 1 : 0, c:now, t:now};
-    bump(it.n); noteAdd(); S.items[ex.id] = it; save(); render([it.id]); sendOp(it); toast('أُعيد إلى ' + tabName(it));
+    const it = {...ex, q, s:0, b:'', p:'', a:S.me, L: TAB === 'long' ? 1 : 0, K: TAB === 'kash' ? 1 : 0, c:now, t:now};
+    bump(it.n, listOf(it)); noteAdd(); S.items[ex.id] = it; save(); render([it.id]); sendOp(it); toast('أُعيد إلى ' + tabName(it));
   } else if(q !== (ex.q||'')){
     const it = {...ex, q, t:now}; S.items[ex.id] = it; save(); render(); sendOp(it);
     if(inTab(it)) flash(it.id, 'حُدّثت الكمية'); else toast('حُدّثت الكمية في ' + tabName(it));
@@ -1408,7 +1418,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch
 document.querySelectorAll('#tabStore .tab').forEach(b => b.onclick = () => {
   TAB = b.dataset.tab;
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
-  $('inp').placeholder = TAB === 'long' ? 'أضف للمقاضي الطويلة…' : 'أضف لمقاضي اليوم…';
+  $('inp').placeholder = TAB === 'long' ? 'أضف للمقاضي الطويلة…' : TAB === 'kash' ? 'أضف للكشتة (عزومة)…' : 'أضف لمقاضي اليوم…';
   const sv = TAB === 'saved';
   $('openAdd').style.display = sv ? 'none' : ''; if(sv && ADD_OPEN) setAddOpen(false);
   $('findBox').style.display = sv ? 'flex' : 'none';
@@ -1417,12 +1427,7 @@ document.querySelectorAll('#tabStore .tab').forEach(b => b.onclick = () => {
 });
 
 function switchTo(t){ document.querySelector('.tab[data-tab="' + t + '"]').click(); }
-$('moreTog').onclick = () => {
-  const cur = TAB;
-  const opts = [['day','📅','مقاضي اليوم'],['long','📋','مقاضي طويلة'],['saved','🗂️','المحفوظات']];
-  sheet('عرض القائمة', `<div class="acts">${opts.map(([t,ic,n]) => `<button class="act" data-t="${t}"><span class="ic">${ic}</span>${n}${cur===t ? '<span style="margin-inline-start:auto;color:var(--green);font-weight:800">✓</span>' : ''}</button>`).join('')}</div>`);
-  $('actBody').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; closeSheet(); switchTo(b.dataset.t); };
-};
+$('moreTog').onclick = () => listsMenu(false);
 let HIDDEN_AT = 0;
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'hidden'){ HIDDEN_AT = Date.now(); return; }
@@ -1446,6 +1451,32 @@ $('actCancel').onclick = closeSheet;
 $('actX').onclick = closeSheet;
 $('actSheet').addEventListener('click', e => { if(e.target.id === 'actSheet') closeSheet(); });
 
+function savBoxHtml(){
+  const n = Object.values(S.counts).filter(v => inScope(v, TAB)).length;
+  return `<button type="button" class="savBox" id="savBox">🗂️ ${LIST_SAVED[TAB]} <span class="cnt">${n}</span></button>`;
+}
+function savedSheet(){
+  const sc = TAB;
+  const list = Object.entries(S.counts).filter(([k,v]) => inScope(v, sc)).sort((a,b) => a[0].localeCompare(b[0], 'ar'));
+  const rows = list.map(([k,v]) => `<div class="item" style="--cc:0"><div class="txt" data-sadd="${esc(k)}"><div class="name">${nameHTML(v.n)}${ZW}${v.q ? `<span class="cq">${esc(v.q)}</span>` : ''}</div></div><button type="button" class="more" data-smenu="${esc(k)}" aria-label="خيارات" style="font-size:20px;line-height:1">⋯</button><span class="more" data-sadd="${esc(k)}" style="font-size:22px;color:var(--green)">＋</span></div>`).join('');
+  sheet(LIST_SAVED[sc], rows || '<div class="empty"><b>🗂️</b>لا محفوظات بعد<br>كل غرض تضيفه يُحفظ هنا تلقائياً</div>');
+  $('actBody').onclick = e => {
+    const m = e.target.closest('[data-smenu]'); if(m){ savedMenu(m.dataset.smenu); return; }
+    const r = e.target.closest('[data-sadd]'); if(!r) return;
+    const v = S.counts[r.dataset.sadd]; if(!v) return;
+    closeSheet(); addItem(v.n, v.q || '', sc === 'long' ? 1 : 0, undefined, sc === 'kash' ? 1 : 0);
+  };
+}
+let LISTS_T = null;
+function listsMenu(auto){
+  clearTimeout(LISTS_T);
+  const cnt = {day:$('cntDay').textContent, kash:$('cntKash').textContent, long:$('cntLong').textContent};
+  const icons = {day:'📅', kash:'🏕️', long:'📋'};
+  sheet('القوائم', `<div class="acts">${['day','kash','long'].map(t => `<button class="act" data-t="${t}"><span class="ic">${icons[t]}</span>${LIST_NAMES[t]}<span class="cnt" style="margin-inline-start:auto">${cnt[t]}</span>${TAB === t ? '<span style="color:var(--green);font-weight:800;margin-inline-start:6px">✓</span>' : ''}</button>`).join('')}</div>`);
+  $('actBody').onpointerdown = () => clearTimeout(LISTS_T);
+  $('actBody').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; clearTimeout(LISTS_T); closeSheet(); switchTo(b.dataset.t); };
+  if(auto) LISTS_T = setTimeout(() => { if($('actTitle').textContent === 'القوائم') closeSheet(); }, 3000);
+}
 function itemMenu(id){
   const it = S.items[id]; if(!it) return;
   const c = catOf(it);
@@ -1498,7 +1529,7 @@ function saveItemEdit(id, rawName, rawQ, cat){
 function move(id){
   const ex = S.items[id]; if(!ex) return;
   const now = Date.now(), toLong = !ex.L;
-  const it = {...ex, L: toLong ? 1 : 0, c: toLong ? added(ex) : now, p: '', t: now};
+  const it = {...ex, L: toLong ? 1 : 0, K: 0, c: toLong ? added(ex) : now, p: '', t: now};
   S.items[id] = it; save(); render(); sendOp(it);
   toast(toLong ? 'نُقل إلى المقاضي الطويلة' : 'نُقل إلى مقاضي اليوم');
 }
@@ -1588,8 +1619,8 @@ function renderBell(){
   else w.style.display = 'none';
 }
 function updateCur(){
-  const names = {day:'مقاضي اليوم', long:'مقاضي طويلة', saved:'المحفوظات'};
-  const src = {day:'cntDay', long:'cntLong', saved:'cntSaved'}[TAB];
+  const names = LIST_NAMES;
+  const src = {day:'cntDay', kash:'cntKash', long:'cntLong'}[TAB] || 'cntDay';
   $('curTab').innerHTML = names[TAB] + '&zwnj; <span class="cnt">' + $(src).textContent + '</span>';
   $('curTab').classList.toggle('away', TAB !== 'day');
   $('tabsBox').classList.toggle('away', TAB !== 'day');
@@ -1666,6 +1697,7 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
   // يبقى الرمز في الرابط ليحتفظ به الآيفون عند الإضافة للشاشة الرئيسية
   if(!m || c !== S.code) history.replaceState(null, '', location.pathname + '#k=' + S.code);
   showName(); render(); renderFlags();
+  if(S.me) setTimeout(() => { if(!$('actSheet').classList.contains('show')) listsMenu(true); }, 400);
   setTimeout(askSent, 1500);
   await setupKey(S.code); connect();
   if(!S.me) askName();
