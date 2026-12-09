@@ -214,7 +214,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V52</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V53</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -281,7 +281,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 52;
+const VERSION = 53;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -487,6 +487,7 @@ function connect(){
     if(p.k === 'bell'){ save(); if(Date.now()/1000 - m.time < 180 && (!p.to || p.to === S.me)) ringIn(p); return; }
     let kinds = [];
     if(p.k === 'hdel' && p.key){ if(S.counts[p.key]){ delete S.counts[p.key]; save(); render(); } return; }
+    if(p.k === 'snap' && p.pin && !S.pin){ S.pin = p.pin; save(); }
     if(p.k === 'op' && p.it) { const r = apply(p.it); if(r) kinds.push({r, it:p.it}); }
     if(p.k === 'snap' && Array.isArray(p.its)) for(const it of p.its){ const r = apply(it); if(r) kinds.push({r,it}); }
     if(kinds.length){
@@ -512,7 +513,7 @@ function sendSnapshot(force){
   if(!force && !dirty && Date.now() - lastSnap < 20000) return;
   lastSnap = Date.now(); dirty = false;
   let its = Object.values(S.items).sort((a,b)=> b.t - a.t);
-  let body = {v:VERSION, k:'snap', dev:S.dev, its};
+  let body = {v:VERSION, k:'snap', dev:S.dev, its, pin:S.pin||null};
   while(new Blob([JSON.stringify(body)]).size > 2700 && its.length){
     // احذف أقدم المحذوفات أولاً ثم أقدم المشطوبات
     let i = findLastIdx(its, x=>x.d); if(i<0) i = findLastIdx(its, x=>x.s); if(i<0) i = its.length-1;
@@ -592,6 +593,40 @@ function checkMember(name, dev, t){
 }
 function renderFlags(){ const d = $('flagDot'); if(d) d.style.display = Object.keys(S.flags || {}).length ? 'block' : 'none'; }
 function famLink(){ return location.origin + location.pathname + '#k=' + S.code; }
+function remLink(){ return S.adminOn ? famLink() : appLink(); }
+async function pinHash(pin, saltB64){
+  const salt = saltB64 ? unb64(saltB64) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', enc.encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', salt, iterations:150000, hash:'SHA-256'}, key, 256);
+  return {salt: b64(salt), hash: b64(new Uint8Array(bits))};
+}
+function requireAdmin(then){
+  if(S.adminOn){ then(); return; }
+  if(!S.pin){ createPin(then); return; }
+  sheet('كلمة سر المتحكم', `<p style="margin:0 0 6px;font-size:14px">أدخل كلمة سر المتحكم لتغيير الإعدادات.</p>
+    <input id="pinInp" class="fld" type="password" inputmode="numeric" autocomplete="off" placeholder="كلمة السر">
+    <div class="err" id="pinErr"></div><button class="btn" id="pinOk">دخول</button>`);
+  setTimeout(() => $('pinInp').focus(), 100);
+  const go = async () => {
+    const r = await pinHash($('pinInp').value, S.pin.salt);
+    if(r.hash !== S.pin.hash){ $('pinErr').textContent = 'كلمة السر غير صحيحة'; return; }
+    S.adminOn = true; save(); closeSheet(); then();
+  };
+  $('pinOk').onclick = go; $('pinInp').onkeydown = e => { if(e.key === 'Enter') go(); };
+}
+function createPin(then){
+  sheet('إنشاء كلمة سر المتحكم', `<p style="margin:0 0 6px;font-size:14px">تحمي بها تغيير الرمز وإدارة الأسماء. اكتبها واحفظها عندك، ولا تُرسلها لأحد. 6 أرقام على الأقل.</p>
+    <input id="pinInp" class="fld" type="password" inputmode="numeric" placeholder="كلمة السر">
+    <input id="pinInp2" class="fld" type="password" inputmode="numeric" placeholder="أعد كتابتها" style="margin-top:6px">
+    <div class="err" id="pinErr"></div><button class="btn" id="pinOk">حفظ</button>`);
+  $('pinOk').onclick = async () => {
+    const a = $('pinInp').value.trim(), b = $('pinInp2').value.trim();
+    if(!/^\d{6,}$/.test(a)){ $('pinErr').textContent = 'اكتب 6 أرقام على الأقل'; return; }
+    if(a !== b){ $('pinErr').textContent = 'الكلمتان غير متطابقتين'; return; }
+    S.pin = await pinHash(a); S.adminOn = true; save(); sendSnapshot(true);
+    closeSheet(); toast('تم إنشاء كلمة السر'); then();
+  };
+}
 function waNum(n){
   n = (n||'').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
   if(n.startsWith('00')) n = n.slice(2);
@@ -653,7 +688,7 @@ function bellStatus(force){
     const b = e.target.closest('[data-ph]'); if(!b) return;
     const one = missing.length === 1 ? missing[0] : '';
     if(one && $('bellNum')){ const v = waNum($('bellNum').value); if(v.length >= 9){ S.phones = S.phones || {}; S.phones[one] = v; save(); } }
-    const msg = '🔔 ' + PHRASES_BELL[+b.dataset.ph] + '\n— ' + S.me + '\n' + famLink();
+    const msg = '🔔 ' + PHRASES_BELL[+b.dataset.ph] + '\n— ' + S.me + '\n' + remLink();
     const num = one && (S.phones||{})[one];
     closeSheet(); BELL = null;
     location.href = (num ? 'https://wa.me/' + num : 'https://wa.me/') + '?text=' + encodeURIComponent(msg);
@@ -672,30 +707,38 @@ function phonesMenu(){
   const ph = S.phones || {};
   const fl = S.flags || {};
   const seen = S.members || {};
+  const adm = !!S.adminOn;
+  const dis = adm ? '' : ' disabled';
   const flagsHtml = Object.keys(fl).map(n => {
     const f = fl[n];
     const txt = f.k === 'dup' ? 'اسم مكرر من جهاز آخر' : 'دخل جهاز جديد ليس من أهل البيت المعروفين';
     const ok = f.k === 'dup' ? 'هو نفسه' : 'قبول';
-    return `<div class="flagRow"><p style="margin:0 0 6px"><b>${esc(n)}</b> — ${txt} <span class="ago">${ago(f.t)}</span></p><div class="fbtns"><button type="button" class="mbtn" data-fok="${esc(n)}">${ok}</button><button type="button" class="mbtn" data-frej="${esc(n)}">ليس منهم</button></div></div>`;
+    const btns = adm ? `<div class="fbtns"><button type="button" class="mbtn" data-fok="${esc(n)}">${ok}</button><button type="button" class="mbtn" data-frej="${esc(n)}">ليس منهم</button></div>` : '';
+    return `<div class="flagRow"><p style="margin:0 0 6px"><b>${esc(n)}</b> — ${txt} <span class="ago">${ago(f.t)}</span></p>${btns}</div>`;
   }).join('');
-  const rows = ms.map(n => `<label class="lbl">${esc(n)}${ZW}${seen[n] ? ` <span class="ago">آخر دخول ${ago(seen[n])}</span>` : ''}</label><div style="display:flex;gap:8px;align-items:center"><input class="fld pnum" style="margin-top:0" data-n="${esc(n)}" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" value="${esc(ph[n]||'')}"><button type="button" class="more" data-send="${esc(n)}" aria-label="أرسل الرابط" style="font-size:20px;line-height:1">📲</button><button type="button" class="more" data-hide="${esc(n)}" aria-label="حذف" style="font-size:20px;line-height:1">🗑️</button></div>`).join('');
-  const old = ms.length && (!S.rotAt || Date.now() - S.rotAt > 60*864e5);
+  const rows = ms.map(n => `<label class="lbl">${esc(n)}${ZW}${seen[n] ? ` <span class="ago">آخر دخول ${ago(seen[n])}</span>` : ''}</label><div style="display:flex;gap:8px;align-items:center"><input class="fld pnum" style="margin-top:0" data-n="${esc(n)}" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" value="${esc(ph[n]||'')}"${dis}>${adm ? `<button type="button" class="more" data-send="${esc(n)}" aria-label="أرسل الرابط" style="font-size:20px;line-height:1">📲</button><button type="button" class="more" data-hide="${esc(n)}" aria-label="حذف" style="font-size:20px;line-height:1">🗑️</button>` : ''}</div>`).join('');
+  const old = adm && ms.length && (!S.rotAt || Date.now() - S.rotAt > 60*864e5);
+  const top = adm ? '' : `<div class="rotHint">هذه الشاشة للمتحكم فقط. يمكنك رؤية الأسماء وآخر دخول.</div><button type="button" class="mbtn" id="admBtn" style="width:100%;margin-bottom:8px">🔐 دخول المتحكم</button>`;
+  const admin = adm ? `<div class="addPerson"><label class="lbl">إضافة شخص من العائلة</label><input id="apName" class="fld" autocomplete="off" placeholder="الاسم"><input id="apNum" class="fld" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" style="margin-top:6px"><button type="button" class="mbtn" id="apAdd" style="margin-top:8px;width:100%">إضافة</button></div>
+    <button type="button" class="mbtn" id="rotBtn" style="width:100%;margin-bottom:8px">تغيير رمز العائلة</button>` : '';
   sheet('أهل البيت', `<p style="margin:0 0 6px;font-size:13px">أرقام الواتساب تُحفظ في جوالك فقط.</p>
+    ${top}
     ${flagsHtml}
     ${rows || '<p>تظهر الأسماء هنا بعد أن يستخدم أهل البيت التطبيق.</p>'}
     ${old ? '<p class="rotHint">لم تغيّر رمز العائلة منذ مدة طويلة. ننصح بتغييره كل شهرين.</p>' : ''}
-    <div class="addPerson"><label class="lbl">إضافة شخص من العائلة</label><input id="apName" class="fld" autocomplete="off" placeholder="الاسم"><input id="apNum" class="fld" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" style="margin-top:6px"><button type="button" class="mbtn" id="apAdd" style="margin-top:8px;width:100%">إضافة</button></div>
-    <button type="button" class="mbtn" id="rotBtn" style="width:100%;margin-bottom:8px">تغيير رمز العائلة</button>
-    <button class="btn" id="phSave">حفظ</button>`);
-  const keep = () => { S.phones = {}; document.querySelectorAll('.pnum').forEach(i => { const v = waNum(i.value); if(v.length >= 9) S.phones[i.dataset.n] = v; }); save(); };
-  $('apAdd').onclick = () => {
+    ${admin}
+    <button class="btn" id="phSave">${adm ? 'حفظ' : 'إغلاق'}</button>`);
+  const keep = () => { if(!S.adminOn) return; S.phones = {}; document.querySelectorAll('.pnum').forEach(i => { const v = waNum(i.value); if(v.length >= 9) S.phones[i.dataset.n] = v; }); save(); };
+  if($('apAdd')) $('apAdd').onclick = () => {
     const name = $('apName').value.trim(); const num = waNum($('apNum').value);
     if(!name){ toast('اكتب الاسم أولاً'); return; }
     if(num.length < 9){ toast('اكتب الرقم كاملاً'); return; }
     keep(); S.phones[name] = num; if(S.hidden) delete S.hidden[name]; save(); toast('أُضيف ' + name); phonesMenu();
   };
   $('phSave').onclick = () => { keep(); closeSheet(); toast('حُفظ'); };
+  if($('admBtn')) $('admBtn').onclick = () => requireAdmin(phonesMenu);
   $('actBody').onclick = e => {
+    if(e.target.closest('#admBtn')) return;
     const h = e.target.closest('[data-hide]'); if(h){ keep(); confirmHide(h.dataset.hide); return; }
     const sd = e.target.closest('[data-send]'); if(sd){ keep(); sendFamLink(sd.dataset.send); return; }
     const fo = e.target.closest('[data-fok]'); if(fo){ keep(); acceptFlag(fo.dataset.fok); return; }
@@ -704,12 +747,14 @@ function phonesMenu(){
   };
 }
 function sendFamLink(n){
+  if(!S.adminOn) return;
   const num = waNum((S.phones || {})[n] || '');
   if(num.length < 9){ toast('اكتب رقمه أولاً ثم اضغط 📲'); return; }
   const text = 'مرحباً ' + n + '، هذه قائمة مقاضي للبيت. افتح الرابط في كروم أو سفاري، ثم أضفه إلى الشاشة الرئيسية:\n' + famLink();
   location.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent(text);
 }
 function acceptFlag(n){
+  if(!S.adminOn) return;
   const f = (S.flags || {})[n]; if(!f) return;
   S.approved = S.approved || {}; S.devs = S.devs || {}; S.members = S.members || {};
   if(f.k === 'dup'){ S.devs[n] = S.devs[n] || []; if(!S.devs[n].includes(f.dev)) S.devs[n].push(f.dev); }
@@ -717,6 +762,7 @@ function acceptFlag(n){
   delete S.flags[n]; save(); renderFlags(); toast('تم قبول ' + n); phonesMenu();
 }
 function rejectFlag(n){
+  if(!S.adminOn) return;
   const f = (S.flags || {})[n]; if(!f) return;
   S.rej = S.rej || []; if(!S.rej.includes(f.dev)) S.rej.push(f.dev);
   delete S.flags[n]; save(); renderFlags();
@@ -724,6 +770,7 @@ function rejectFlag(n){
   phonesMenu();
 }
 function rotateConfirm(){
+  if(!S.adminOn) return;
   sheet('تغيير رمز العائلة', `<p style="margin:0 0 8px;font-size:15px">سيُنشأ رمز جديد، والرابط القديم لن يعمل بعد الآن. بعدها ترسل الرابط الجديد لكل فرد من أهل البيت.</p>
     <button class="btn" id="rotOk" style="background:var(--red)">غيّر الرمز</button>
     <button class="btn" id="rotNo" style="background:#8a8175;margin-top:8px">تراجع</button>`);
@@ -731,6 +778,7 @@ function rotateConfirm(){
   $('rotOk').onclick = () => rotateNow();
 }
 async function rotateNow(){
+  if(!S.adminOn) return;
   S.code = rid(12); S.last = 0; S.rotAt = Date.now(); S.rej = []; S.flags = {};
   save(); renderFlags();
   history.replaceState(null, '', location.pathname + '#k=' + S.code);
@@ -751,6 +799,7 @@ function sendRotList(){
   };
 }
 function confirmHide(name){
+  if(!S.adminOn) return;
   sheet('حذف عضو', `<p style="margin:0 0 6px;font-size:15px;color:var(--ink)">للحذف اكتب اسم العضو: <b>${esc(name)}</b>${ZW}</p>
     <input id="hideInp" class="fld" autocomplete="off" placeholder="اكتب الاسم هنا"><div class="err" id="hideErr"></div>
     <button class="btn" id="hideOk" style="background:var(--red)">حذف</button>`);
@@ -1403,7 +1452,7 @@ function mainMenu(){
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-a]'); if(!a) return;
     if(a.dataset.a === 'install') install();
-    if(a.dataset.a === 'share'){ closeSheet(); shareLink(); }
+    if(a.dataset.a === 'share'){ requireAdmin(() => { closeSheet(); shareLink(); }); }
     if(a.dataset.a === 'settings'){ closeSheet(); askName(); }
     if(a.dataset.a === 'phones'){ phonesMenu(); }
     if(a.dataset.a === 'tone'){ toneMenu(); }
@@ -1501,7 +1550,7 @@ function sendRem(){
     if(b.dataset.rm === 'change'){ remToSheet(true); return; }
     if(b.dataset.rm === 'std'){
       S.remAsk = true; save(); closeSheet();
-      location.href = waUrl(REM_MSG + '\n' + famLink());
+      location.href = waUrl(REM_MSG + '\n' + remLink());
       return;
     }
     let text = $('myMsg').value.trim();
