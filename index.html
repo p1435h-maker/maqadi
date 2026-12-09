@@ -218,7 +218,7 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V57</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي <span class="ver">V58</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
       <div class="sp"></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
@@ -286,7 +286,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 57;
+const VERSION = 58;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -494,7 +494,7 @@ function connect(){
     if(p.k === 'back'){ if(p.to === S.me) bellBack(p); return; }
     if(p.k === 'bell'){ save(); if(Date.now()/1000 - m.time < 180 && (!p.to || p.to === S.me)) ringIn(p); return; }
     let kinds = [];
-    if(p.k === 'hdel' && p.key){ if(S.counts[p.key]){ delete S.counts[p.key]; save(); render(); } return; }
+    if(p.k === 'hdel' && p.key){ if(S.counts[p.key]){ if(p.sc) dropScope(p.key, p.sc); else delete S.counts[p.key]; save(); render(); } return; }
     if(p.k === 'snap' && p.pin && !S.adminOn && (!S.pin || (p.pin.ts||0) > (S.pin.ts||0))){ S.pin = p.pin; save(); }
     if(p.k === 'op' && p.it) { const r = apply(p.it); if(r) kinds.push({r, it:p.it}); }
     if(p.k === 'snap' && Array.isArray(p.its)) for(const it of p.its){ const r = apply(it); if(r) kinds.push({r,it}); }
@@ -1135,6 +1135,12 @@ function renderSaved(all){
   }).join('') : `<div class="empty"><b>🗂️</b>${q ? 'لا نتائج' : 'المحفوظات فارغة<br>كل غرض تسجّله يُحفظ هنا تلقائياً'}</div>`);
   $('doneWrap').innerHTML = '';
 }
+function dropScope(k, sc){
+  const v = S.counts[k]; if(!v) return;
+  const base = v.sc || ['day','kash','long'];
+  v.sc = base.filter(x => x !== sc);
+  if(!v.sc.length) delete S.counts[k];
+}
 function savedMenu(k){
   const v = S.counts[k]; if(!v) return;
   const o = Object.values(S.items).find(it => !it.d && !it.s && norm(it.n) === k);
@@ -1147,7 +1153,7 @@ function savedMenu(k){
     const a = e.target.closest('[data-a]'); if(!a) return;
     const act = a.dataset.a;
     if(act === 'edit'){ editSheet(k, c.id, v.n, v.q || ''); return; }
-    if(act === 'forget'){ closeSheet(); delete S.counts[k]; save(); render(); publish({v:VERSION, k:'hdel', dev:S.dev, key:k}); toast('حُذف من المحفوظات'); return; }
+    if(act === 'forget'){ closeSheet(); dropScope(k, TAB); save(); render(); publish({v:VERSION, k:'hdel', dev:S.dev, key:k, sc:TAB}); toast('حُذف من محفوظات هذا اللسان'); return; }
     const L = act === 'long' ? 1 : 0;
     closeSheet();
     if(o && !!o.L === !!L){ toast('موجود في ' + tabName(o)); return; }
