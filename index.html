@@ -152,6 +152,15 @@
   .fbtns{display:flex;gap:8px;flex-wrap:wrap}
   .ago{font-size:12px;color:var(--soft);font-weight:400}
   .rotHint{background:#fff7e0;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+  .remTop{display:none;align-items:center;gap:6px;background:#d62b2b;color:#fff;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;animation:bellPulse 1.1s infinite;flex:1;min-width:0;justify-content:center}
+  .remTop .rtxt{white-space:nowrap}
+  .remTop .rx{background:rgba(255,255,255,.22);border-radius:999px;padding:0 7px;font-size:12px}
+  .savTop{border:1px solid var(--line,#d9d3c4);background:var(--card,#fff);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--ink,#222);cursor:pointer;white-space:nowrap}
+  .lrow{display:flex;gap:8px;padding:0 8px 6px;justify-content:flex-end;flex-wrap:wrap}
+  .lb{border:1px solid var(--line,#d9d3c4);background:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-size:13px;color:var(--ink,#222);cursor:pointer}
+  .lb.pulse{animation:flagPulse 1.4s infinite;border-color:#d62b2b;color:#8a1f1f}
+  .ltag{color:var(--soft,#777);font-size:12px;margin-inline-start:4px;font-weight:400}
+  .foot{display:flex;gap:10px;justify-content:center;align-items:center;color:var(--soft,#777);font-size:12px;padding:18px 0 12px}
   .warnBar{display:block;width:100%;margin:8px 0 0;padding:10px 12px;border-radius:12px;border:0;background:#fdecea;color:#8a1f1f;font:inherit;font-size:14px;text-align:center;cursor:pointer}
   .savBox{display:block;width:100%;margin:8px 0;padding:12px;border-radius:14px;border:1px dashed #cfc7b6;background:#fff;font:inherit;font-size:15px;color:var(--ink,#222);cursor:pointer;text-align:center}
   .mbtn{border:1px solid var(--line,#d9d3c4);background:#fff;color:var(--ink,#222);border-radius:10px;padding:8px 12px;font-size:15px;font-family:inherit;cursor:pointer}
@@ -218,24 +227,26 @@
   <header>
     <div class="top">
       <img class="logo" src="icon-192.png" alt="">
-      <div class="ttl"><h1>مقاضي <span class="ver">V58</span></h1><span class="sig">AboEliasEduApps-AEEA</span></div>
+      <div class="ttl"><h1>مقاضي</h1></div>
       <div class="sp"></div>
+      <div class="remTop" id="remBar" role="button" tabindex="0"><span class="rtxt">📣 أخبر أهل البيت</span><span class="rx" id="remX" role="button" aria-label="إلغاء التنبيه">✕</span></div>
       <button class="hmore" id="bellBtn" aria-label="الجرس" style="font-size:17px">🔔</button>
       <button class="who" id="whoBtn"><span class="dot" id="dot"></span><span id="whoName">…</span></button>
-      <button class="hmore" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+      <button class="hmore" id="menuBtn" aria-label="القائمة" style="position:relative"><span class="flagdot" id="flagDot" style="display:none"></span><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
     </div>
+    <div class="lrow" id="lrow"></div>
     <div class="trow">
-      <div class="mbox"><button type="button" class="pbtn mtog" id="moreTog" aria-label="المزيد">⋯<span class="mbadge" id="mBadge"></span><span class="flagdot" id="flagDot" style="display:none"></span></button></div>
+      <button type="button" class="savTop" id="savBtn" aria-label="المحفوظات"></button>
       <div class="tabs" id="tabsBox">
       <button class="tab on" id="curTab" aria-label="اللسان الحالي"></button>
       <button type="button" class="pbtn" id="openAdd" aria-label="إضافة">+</button>
       <button type="button" class="sbtn" id="sortBtn" aria-label="فرز"></button>
     </div>
     </div>
-    <div class="rem" id="remBar"><span class="rtxt">📣 لم تُخبر أهل البيت بعد — اضغط للإرسال</span><button type="button" class="rx" id="remX">إلغاء التنبيه</button></div>
     <div id="tabStore" hidden>
       <button class="tab on" data-tab="day">مقاضي اليوم&zwnj; <span class="cnt" id="cntDay">0</span><span class="newdot" id="newDay"></span></button>
       <button class="tab" data-tab="long">مقاضي طويلة&zwnj; <span class="cnt" id="cntLong">0</span><span class="newdot" id="newLong"></span></button>
+      <button class="tab" data-tab="all">كل المقاضي&zwnj; <span class="cnt" id="cntAll">0</span></button>
       <button class="tab" data-tab="kash">كشتة (عزومة)&zwnj; <span class="cnt" id="cntKash">0</span></button>
     </div>
     <div class="find" id="findBox"><input id="findInp" placeholder="ابحث في المحفوظات…" autocomplete="off"></div>
@@ -246,6 +257,7 @@
 
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
+  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V59</span></div>
 </div>
 
 <div class="aov" id="addOv">
@@ -286,7 +298,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 58;
+const VERSION = 59;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -516,7 +528,7 @@ async function publish(obj){
     if(!r.ok) throw 0;
   }catch(e){ dirty = true; }
 }
-function sendOp(it){ noteAdd(); renderRem(); publish({v:VERSION, k:'op', dev:S.dev, it}); }
+function sendOp(it){ noteAdd(it); renderRem(); publish({v:VERSION, k:'op', dev:S.dev, it}); }
 function sendSnapshot(force){
   if(!force && !dirty && Date.now() - lastSnap < 20000) return;
   lastSnap = Date.now(); dirty = false;
@@ -928,7 +940,7 @@ async function notify(title, body){
 let TAB = 'day';
 const isLong = it => !!it.L;
 function listOf(it){ return it.K ? 'kash' : (it.L ? 'long' : 'day'); }
-const LIST_NAMES = {day:'مقاضي اليوم', kash:'كشتة (عزومة)', long:'مقاضي طويلة'};
+const LIST_NAMES = {day:'مقاضي اليوم', kash:'كشتة (عزومة)', long:'مقاضي طويلة', all:'كل المقاضي'};
 const LIST_SAVED = {day:'محفوظات اليوم', kash:'محفوظات الكشتة', long:'محفوظات طويلة الأجل'};
 const inScope = (v, sc) => !v.sc || v.sc.includes(sc);
 const inTab = it => listOf(it) === TAB;
@@ -961,7 +973,7 @@ function addItem(name, q, forceL, g, forceK){
   if(g) it.g = g;
   bump(name, listOf(it));
   if(g && S.counts[k]) S.counts[k].g = g;
-  noteAdd();
+  noteAdd(it);
   S.items[it.id] = it; save(); render([it.id]); sendOp(it);
 }
 function isPrev(it){ return !it.d && !it.s && !it.L && !it.K && dayKey(added(it)) !== dayKey(Date.now()); }
@@ -1048,7 +1060,7 @@ function row(it, isNew){
   const fr = !it.s && S.fresh && S.fresh[it.id];
   return `<div class="item ${it.s?'done':''} ${isNew?'new':''} ${fr?'fresh':''}" data-id="${it.id}" style="--cc:${cat.c}">
     <div class="box">${CHECK}</div>
-    <div class="txt"><div class="name">${fr ? '<span class="newtag">جديد</span>' : ''}${nameHTML(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
+    <div class="txt"><div class="name">${fr ? '<span class="newtag">جديد</span>' : ''}${nameHTML(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}${TAB === 'all' ? `<span class="ltag">(${LIST_NAMES[listOf(it)]})</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
     <button class="more" data-more="${it.id}" aria-label="خيارات">${DOTS}</button></div>`;
 }
 function render(newIds){
@@ -1058,6 +1070,7 @@ function render(newIds){
   $('cntDay').textContent = all.filter(it=>!it.s && listOf(it)==='day').length;
   $('cntLong').textContent = all.filter(it=>!it.s && listOf(it)==='long').length;
   $('cntKash').textContent = all.filter(it=>!it.s && listOf(it)==='kash').length;
+  $('cntAll').textContent = all.filter(it=>!it.s).length;
   const F = S.fresh || {};
   for(const id in F){ const it = S.items[id]; if(!it || it.d || it.s) delete F[id]; }
   const nd = all.filter(it => F[it.id] && listOf(it)==='day').length, nl = all.filter(it => F[it.id] && listOf(it)==='long').length;
@@ -1068,7 +1081,7 @@ function render(newIds){
   const sl = S.sort === 'cat' ? '🎨<small>فرز</small>' : 'az<small>فرز</small>';
   $('sortBtn').innerHTML = sl;
   if(TAB === 'saved'){ renderSaved(all); return; }
-  const mine = all.filter(inTab);
+  const mine = TAB === 'all' ? all : all.filter(inTab);
   const cmp = S.sort === 'cat' ? ((a,b) => (catOf(a).i - catOf(b).i) || abc(a,b)) : abc;
   const act = mine.filter(it=>!it.s).sort(cmp);
   const done = mine.filter(it=>it.s).sort(cmp);
@@ -1081,9 +1094,10 @@ function render(newIds){
   if(TAB === 'day'){ const today = dayKey(Date.now()); top = act.filter(it=>dayKey(added(it)) === today); prev = act.filter(it=>dayKey(added(it)) !== today); }
   const emptyMsg = TAB === 'day'
     ? (prev.length ? `<div class="empty" style="margin:26px 0 10px"><b>✨</b>لا جديد لليوم</div>` : `<div class="empty"><b>🛒</b>لا مقاضي لليوم<br>اكتب ما تحتاجه فيظهر عند الجميع فوراً</div><div class="hintRed">لشطب الغرض أو إعادته اضغط مرتين متتاليتين</div>`)
+    : TAB === 'all' ? `<div class="empty"><b>🧺</b>لا مقاضي في أي لسان بعد</div>`
     : TAB === 'kash' ? `<div class="empty"><b>🏕️</b>لا أغراض للكشتة<br>أضف هنا ما تحتاجه للكشتة أو العزومة</div>`
     : `<div class="empty"><b>📋</b>لا مقاضي طويلة<br>أضف هنا ما يُشترى لاحقاً أو على مهل</div>`;
-  $('active').innerHTML = otherWarnHtml() + savBoxHtml() + (top.length ? R(top) : emptyMsg);
+  $('active').innerHTML = (top.length ? R(top) : emptyMsg);
   $('doneWrap').innerHTML =
     (prev.length ? `<div class="sec">مقاضي سابقة (${prev.length})&zwnj;<span style="font-weight:500;font-size:12px;margin-inline-start:6px">(اضغط مرتين لنقله إلى اليوم)</span></div>` + R(prev) : '') +
     (done.length ? `<div class="sec">المشطوبات (${done.length})<div class="sp"></div><button class="clear" id="clearBtn">مسح المشطوب</button></div>` + R(done) : '');
@@ -1208,7 +1222,8 @@ function flash(id, msg){
   toast(msg || 'موجود في القائمة');
 }
 document.addEventListener('click', e => {
-  if(e.target.closest('#savBox')){ savedSheet(); return; }
+  if(e.target.closest('#savBox') || e.target.closest('#savBtn')){ savedSheet(); return; }
+  const lt = e.target.closest('[data-lt]'); if(lt){ switchTo(lt.dataset.lt); return; }
   if(e.target.closest('#warnOther')){ const o = Object.values(S.items).find(it => !it.d && !it.s && listOf(it) !== 'day' && dayKey(added(it)) === dayKey(Date.now())); switchTo(o ? listOf(o) : 'kash'); return; }
   const d = e.target.closest('[data-more]'); if(d){ e.stopPropagation(); itemMenu(d.dataset.more); return; }
   if(e.target.id === 'clearBtn'){ clearDone(); return; }
@@ -1424,17 +1439,17 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch
 /* ===== اللسانان ===== */
 document.querySelectorAll('#tabStore .tab').forEach(b => b.onclick = () => {
   TAB = b.dataset.tab;
+  if(S.tabPulse && S.tabPulse[TAB]){ delete S.tabPulse[TAB]; save(); }
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
   $('inp').placeholder = TAB === 'long' ? 'أضف للمقاضي الطويلة…' : TAB === 'kash' ? 'أضف للكشتة (عزومة)…' : 'أضف لمقاضي اليوم…';
-  const sv = TAB === 'saved';
+  const sv = TAB === 'saved' || TAB === 'all';
   $('openAdd').style.display = sv ? 'none' : ''; if(sv && ADD_OPEN) setAddOpen(false);
-  $('findBox').style.display = sv ? 'flex' : 'none';
+  $('findBox').style.display = TAB === 'saved' ? 'flex' : 'none';
   $('sugg').innerHTML = ''; if(!sv) $('findInp').value = '';
   setSel(null); render(); window.scrollTo({top:0});
 });
 
 function switchTo(t){ document.querySelector('.tab[data-tab="' + t + '"]').click(); }
-$('moreTog').onclick = () => listsMenu(false);
 let HIDDEN_AT = 0;
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'hidden'){ HIDDEN_AT = Date.now(); return; }
@@ -1610,11 +1625,12 @@ function someoneShopping(){
   const now = Date.now(), seen = S.members || {};
   return Object.keys(seen).some(n => n !== S.me && now - (seen[n] || 0) < SHOP_WINDOW);
 }
-function noteAdd(){
+function noteAdd(it){
   const now = Date.now();
   if(!S.sessAdd || now - S.sessAdd > SESSION_GAP){ S.remOn = true; S.remCancelled = false; S.remAsk = false; }
   else if(S.remCancelled && (someoneShopping() || now - (S.lastAdd || 0) > REMIND_GAP)){ S.remOn = true; S.remCancelled = false; }
-  if(S.lastAdd && now - S.lastAdd >= BELL_GAP){ S.bellPulse = true; }
+  const gapOK = !!S.lastAdd && now - S.lastAdd >= BELL_GAP;
+  if(gapOK){ S.bellPulse = true; if(it && listOf(it) !== 'day'){ S.tabPulse = S.tabPulse || {}; S.tabPulse[listOf(it)] = true; } }
   S.sessAdd = now; S.lastAdd = now;
   save(); renderBell();
 }
@@ -1622,10 +1638,11 @@ setInterval(() => {
   const now = Date.now();
   const live = Object.values(S.items).filter(it => !it.d).length;
   if(live > 0){ if(S.emptyAt){ S.emptyAt = 0; save(); } return; }
+  if(S.tabPulse && Object.keys(S.tabPulse).length && S.emptyAt && now - S.emptyAt >= 300e3){ S.tabPulse = {}; save(); render(); }
   if(!S.emptyAt){ S.emptyAt = now; save(); return; }
   if(S.bellPulse && now - S.emptyAt >= 300e3){ S.bellPulse = false; save(); renderBell(); }
 }, 15000);
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden' && S.bellPulse){ S.bellPulse = false; save(); renderBell(); } });
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden' && S.bellPulse){ S.bellPulse = false; save(); renderBell(); } if(document.visibilityState === 'hidden' && S.tabPulse && Object.keys(S.tabPulse).length){ S.tabPulse = {}; save(); } });
 window.addEventListener('pagehide', () => { if(S.bellPulse){ S.bellPulse = false; save(); } });
 function renderBell(){
   const b = $('bellBtn'); if(!b) return;
@@ -1636,14 +1653,19 @@ function renderBell(){
 }
 function updateCur(){
   const names = LIST_NAMES;
-  const src = {day:'cntDay', kash:'cntKash', long:'cntLong'}[TAB] || 'cntDay';
+  const src = {day:'cntDay', kash:'cntKash', long:'cntLong', all:'cntAll'}[TAB] || 'cntDay';
+  const PT = S.tabPulse || {};
+  $('lrow').innerHTML = ['day','kash','long','all'].filter(t => t !== TAB).map(t => {
+    const n = $(({day:'cntDay', kash:'cntKash', long:'cntLong', all:'cntAll'})[t]).textContent;
+    return `<button type="button" class="lb ${PT[t] ? 'pulse' : ''}" data-lt="${t}">${names[t]} <span class="cnt">${n}</span></button>`;
+  }).join('');
+  const sb = $('savBtn');
+  if(sb){ sb.style.display = TAB === 'all' ? 'none' : ''; sb.textContent = 'محفوظات (' + Object.values(S.counts).filter(v => inScope(v, TAB)).length + ')'; }
   $('curTab').innerHTML = names[TAB] + '&zwnj; <span class="cnt">' + $(src).textContent + '</span>';
   $('curTab').classList.toggle('away', TAB !== 'day');
   $('tabsBox').classList.toggle('away', TAB !== 'day');
   document.documentElement.classList.toggle('pageaway', TAB !== 'day');
   $('curTab').classList.toggle('on', TAB === 'day');
-  const nl = +$('cntLong').textContent || 0;
-  $('mBadge').textContent = nl; $('mBadge').style.display = nl ? 'block' : 'none';
 }
 $('curTab').onclick = () => { if(TAB !== 'day') switchTo('day'); };
 function renderRem(){ const b = $('remBar'); if(b) b.style.display = S.remOn ? 'flex' : 'none'; renderBell(); }
@@ -1713,7 +1735,6 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
   // يبقى الرمز في الرابط ليحتفظ به الآيفون عند الإضافة للشاشة الرئيسية
   if(!m || c !== S.code) history.replaceState(null, '', location.pathname + '#k=' + S.code);
   showName(); render(); renderFlags();
-  if(S.me) setTimeout(() => { if(!$('actSheet').classList.contains('show')) listsMenu(true); }, 400);
   setTimeout(askSent, 1500);
   await setupKey(S.code); connect();
   if(!S.me) askName();
