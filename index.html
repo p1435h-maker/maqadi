@@ -150,11 +150,13 @@
   @keyframes bellPulse{0%,100%{box-shadow:0 0 0 0 #d62b2b66}50%{box-shadow:0 0 0 6px #d62b2b00}}
   .flagdot{position:absolute;top:-4px;left:-4px;width:12px;height:12px;border-radius:50%;background:#d62b2b;box-shadow:0 0 0 2px var(--bg,#f4f2ec);animation:flagPulse 1.4s infinite}
   @keyframes flagPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
-  .udot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#d62b2b;margin-inline-end:7px;vertical-align:middle;flex-shrink:0;
-    box-shadow:0 0 0 0 #d62b2b88;animation:uPulse 1.2s ease-in-out infinite}
-  @keyframes uPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 #d62b2b88}50%{transform:scale(1.25);box-shadow:0 0 0 6px #d62b2b00}}
+  @keyframes uPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 #d62b2b99}50%{transform:scale(1.22);box-shadow:0 0 0 7px #d62b2b00}}
   .item.urgent:not(.done){background:#fff5f3}
-  .item.done .udot{animation:none;opacity:.35;background:#c0533f}
+  .item.urgent:not(.done) .box{
+    background:#d62b2b;border-color:#d62b2b;box-shadow:0 0 0 0 #d62b2b88;
+    animation:uPulse 1.15s ease-in-out infinite;cursor:pointer}
+  .item.urgent:not(.done) .box svg{opacity:0}
+  .box{cursor:pointer;-webkit-tap-highlight-color:transparent}
   .flagRow{background:#fdecea;border-radius:12px;padding:10px;margin:6px 0}
   .fbtns{display:flex;gap:8px;flex-wrap:wrap}
   .ago{font-size:12px;color:var(--soft);font-weight:400}
@@ -271,7 +273,7 @@
 
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
-  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V63</span></div>
+  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V65</span></div>
 </div>
 
 <div class="aov" id="addOv">
@@ -312,7 +314,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 63;
+const VERSION = 65;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -755,8 +757,7 @@ function controlMenu(){
     <button class="act" data-c="entrants"><span class="ic">👥</span>قائمة الدخول${nFlags ? `<span style="margin-inline-start:auto;background:#d62b2b;color:#fff;border-radius:999px;padding:0 8px;font-size:12px;line-height:20px">${nFlags}</span>` : ''}</button>
     <button class="act" data-c="rotate"><span class="ic">🔄</span>تغيير رمز العائلة</button>
     <button class="act" data-c="pin"><span class="ic">🔑</span>تغيير الرقم السري</button>
-    <button class="act" data-c="add"><span class="ic">➕</span>إضافة فرد</button>
-    <button class="act" data-c="del"><span class="ic">🗑️</span>حذف فرد</button></div>`);
+    <button class="act" data-c="people"><span class="ic">👤</span>إضافة وتعديل فرد</button></div>`);
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-c]'); if(!a) return;
     const c = a.dataset.c;
@@ -764,8 +765,7 @@ function controlMenu(){
     if(c === 'entrants') entrantsMenu();
     if(c === 'rotate') rotateConfirm();
     if(c === 'pin') pinChangeMenu();
-    if(c === 'add') addPersonMenu();
-    if(c === 'del') delPersonMenu();
+    if(c === 'people') peopleMenu();
   };
 }
 function linkMenu(){
@@ -803,39 +803,72 @@ function pinChangeMenu(){
     closeSheet(); toast('تم تغيير الرقم السري');
   };
 }
-function addPersonMenu(){
+function peopleMenu(){
   if(!S.adminOn) return;
-  sheet('إضافة فرد', `<input id="apName" class="fld" autocomplete="off" placeholder="الاسم">
-    <input id="apNum" class="fld" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" style="margin-top:6px">
-    <div class="err" id="apErr"></div><button class="btn" id="apOk">إضافة</button>`);
+  const ph = S.phones || {};
+  const rows = members().map(n => {
+    const num = ph[n] || '';
+    const show = num ? (num.startsWith('966') ? '0' + num.slice(3) : num) : 'بلا رقم';
+    return `<div class="flagRow"><b>${esc(n)}</b> <span class="ago" style="direction:ltr">${esc(show)}</span>
+      <div class="fbtns">
+        <button type="button" class="mbtn" data-enum="${esc(n)}">تعديل</button>
+        <button type="button" class="mbtn" data-del="${esc(n)}">حذف</button>
+      </div></div>`;
+  }).join('') || '<p style="margin:8px 0;color:var(--soft)">لا يوجد أفراد بعد. أضف أول فرد بالزر أدناه.</p>';
+  sheet('إضافة وتعديل فرد', `${rows}
+    <button class="btn" id="apNew" style="margin-top:12px">➕ إضافة فرد جديد</button>`);
+  $('actCancel').textContent = 'تم';
+  $('apNew').onclick = () => addPersonForm();
+  $('actBody').onclick = e => {
+    const d = e.target.closest('[data-del]'); if(d){ confirmHide(d.dataset.del); return; }
+    const c = e.target.closest('[data-enum]'); if(c) editPersonForm(c.dataset.enum);
+  };
+}
+function addPersonForm(){
+  if(!S.adminOn) return;
+  sheet('إضافة فرد', `<label class="lbl">الاسم</label><input id="apName" class="fld" autocomplete="off" placeholder="مثلاً: أم إلياس">
+    <label class="lbl">رقم الواتساب</label><input id="apNum" class="fld" inputmode="tel" placeholder="05xxxxxxxx">
+    <div class="err" id="apErr"></div>
+    <button class="btn" id="apOk">حفظ</button>
+    <button class="btn" id="apBack" style="background:#8a8175;margin-top:8px">رجوع</button>`);
+  $('apBack').onclick = () => peopleMenu();
   $('apOk').onclick = () => {
     const name = $('apName').value.trim(); const num = waNum($('apNum').value);
     if(!name){ $('apErr').textContent = 'اكتب الاسم'; return; }
-    if(num.length < 9){ $('apErr').textContent = 'اكتب الرقم كاملاً'; return; }
+    if(num.length < 9){ $('apErr').textContent = 'اكتب الرقم كاملاً (مثال: 05xxxxxxxx)'; return; }
     S.phones = S.phones || {}; S.phones[name] = num; if(S.hidden) delete S.hidden[name];
-    save(); closeSheet(); toast('أُضيف ' + name);
+    S.approved = S.approved || {}; S.approved[name] = 1;
+    save(); toast('أُضيف ' + name); peopleMenu();
   };
 }
-function delPersonMenu(){
+function editPersonForm(n){
   if(!S.adminOn) return;
-  const ph = S.phones || {};
-  const rows = members().map(n => `<div class="flagRow"><b>${esc(n)}</b> <span class="ago">${ph[n] ? '' : 'بلا رقم'}</span><div class="fbtns"><button type="button" class="mbtn" data-enum="${esc(n)}">تعديل الرقم</button><button type="button" class="mbtn" data-del="${esc(n)}">حذف</button></div></div>`).join('') || '<p>لا توجد أسماء.</p>';
-  sheet('الأفراد', rows);
-  $('actBody').onclick = e => {
-    const d = e.target.closest('[data-del]'); if(d){ confirmHide(d.dataset.del); return; }
-    const c = e.target.closest('[data-enum]'); if(c) editNumber(c.dataset.enum);
+  sheet('تعديل «' + n + '»', `<label class="lbl">الاسم</label><input id="epName" class="fld" autocomplete="off" value="${esc(n)}">
+    <label class="lbl">رقم الواتساب</label><input id="epNum" class="fld" inputmode="tel" placeholder="05xxxxxxxx" value="${esc((() => { const p=(S.phones||{})[n]||''; return p.startsWith('966')?'0'+p.slice(3):p; })())}">
+    <div class="err" id="epErr"></div>
+    <button class="btn" id="epOk">حفظ التعديل</button>
+    <button class="btn" id="epDel" style="background:var(--red);margin-top:8px">حذف الفرد</button>
+    <button class="btn" id="epBack" style="background:#8a8175;margin-top:8px">رجوع</button>`);
+  $('epBack').onclick = () => peopleMenu();
+  $('epDel').onclick = () => confirmHide(n);
+  $('epOk').onclick = () => {
+    const newName = $('epName').value.trim(); const num = waNum($('epNum').value);
+    if(!newName){ $('epErr').textContent = 'اكتب الاسم'; return; }
+    if(num.length < 9){ $('epErr').textContent = 'اكتب الرقم كاملاً (مثال: 05xxxxxxxx)'; return; }
+    S.phones = S.phones || {};
+    if(newName !== n){
+      delete S.phones[n];
+      if(S.approved && S.approved[n]){ S.approved[newName] = S.approved[n]; delete S.approved[n]; }
+      if(S.members && S.members[n]){ S.members[newName] = S.members[n]; delete S.members[n]; }
+      if(S.devs && S.devs[n]){ S.devs[newName] = S.devs[n]; delete S.devs[n]; }
+      if(S.remTo === n) S.remTo = newName;
+    }
+    S.phones[newName] = num;
+    if(S.hidden) delete S.hidden[newName];
+    save(); toast('حُفظت بيانات ' + newName); peopleMenu();
   };
 }
-function editNumber(n){
-  if(!S.adminOn) return;
-  sheet('رقم ' + n, `<input id="enumInp" class="fld" inputmode="tel" placeholder="رقم الواتساب 05xxxxxxxx" value="${esc((S.phones||{})[n]||'')}">
-    <div class="err" id="enErr"></div><button class="btn" id="enOk">حفظ</button>`);
-  $('enOk').onclick = () => {
-    const num = waNum($('enumInp').value);
-    if(num.length < 9){ $('enErr').textContent = 'اكتب الرقم كاملاً'; return; }
-    S.phones = S.phones || {}; S.phones[n] = num; save(); closeSheet(); toast('حُفظ رقم ' + n);
-  };
-}
+function editNumber(n){ editPersonForm(n); }
 function familyMenu(){
   const def = S.remTo || '';
   const rows = members().map(n => `<button class="act" data-fam="${esc(n)}"><span class="ic">${n === def ? '⭐' : '👤'}</span>${esc(n)}${ZW}${n === def ? '<span style="margin-inline-start:auto;color:var(--green);font-weight:800;font-size:13px">الافتراضي</span>' : ''}</button>`).join('');
@@ -912,13 +945,17 @@ function confirmHide(name){
   if(!S.adminOn) return;
   sheet('حذف عضو', `<p style="margin:0 0 6px;font-size:15px;color:var(--ink)">للحذف اكتب اسم العضو: <b>${esc(name)}</b>${ZW}</p>
     <input id="hideInp" class="fld" autocomplete="off" placeholder="اكتب الاسم هنا"><div class="err" id="hideErr"></div>
-    <button class="btn" id="hideOk" style="background:var(--red)">حذف</button>`);
+    <button class="btn" id="hideOk" style="background:var(--red)">حذف</button>
+    <button class="btn" id="hideBack" style="background:#8a8175;margin-top:8px">رجوع</button>`);
   $('hideInp').focus();
+  $('hideBack').onclick = () => peopleMenu();
   const go = () => {
     if(norm($('hideInp').value) !== norm(name)){ $('hideErr').textContent = 'الاسم غير مطابق'; return; }
     S.hidden = S.hidden || {}; S.hidden[name] = Date.now();
     if(S.phones) delete S.phones[name];
-    save(); toast('حُذف ' + name); delPersonMenu();
+    if(S.approved) delete S.approved[name];
+    if(S.remTo === name) S.remTo = '';
+    save(); toast('حُذف ' + name); peopleMenu();
   };
   $('hideOk').onclick = go; $('hideInp').onkeydown = e => { if(e.key === 'Enter') go(); };
 }
@@ -1074,8 +1111,8 @@ function row(it, isNew){
   const fr = !it.s && S.fresh && S.fresh[it.id];
   const urg = !!it.U;
   return `<div class="item ${it.s?'done':''} ${isNew?'new':''} ${fr?'fresh':''} ${urg?'urgent':''}" data-id="${it.id}" style="--cc:${cat.c}">
-    <div class="box">${CHECK}</div>
-    <div class="txt"><div class="name">${urg ? '<span class="udot" title="عاجل"></span>' : ''}${fr ? '<span class="newtag">جديد</span>' : ''}${nameHTML(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}${TAB === 'all' ? `<span class="ltag">(${LIST_NAMES[listOf(it)]})</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
+    <div class="box" data-urg="${it.id}" role="button" aria-label="${urg?'عاجل — اضغط للإلغاء':'اضغط لجعله عاجلاً'}">${CHECK}</div>
+    <div class="txt"><div class="name">${fr ? '<span class="newtag">جديد</span>' : ''}${nameHTML(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}${TAB === 'all' ? `<span class="ltag">(${LIST_NAMES[listOf(it)]})</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
     <button class="more" data-more="${it.id}" aria-label="خيارات">${DOTS}</button></div>`;
 }
 function render(newIds){
@@ -1242,6 +1279,12 @@ document.addEventListener('click', e => {
   const lt = e.target.closest('[data-lt]'); if(lt){ switchTo(lt.dataset.lt); return; }
   if(e.target.closest('#warnOther')){ const o = Object.values(S.items).find(it => !it.d && !it.s && listOf(it) !== 'day' && dayKey(added(it)) === dayKey(Date.now())); switchTo(o ? listOf(o) : 'kash'); return; }
   const d = e.target.closest('[data-more]'); if(d){ e.stopPropagation(); itemMenu(d.dataset.more); return; }
+  const ug = e.target.closest('[data-urg]');
+  if(ug){
+    const uit = S.items[ug.dataset.urg];
+    // الدائرة خارج منطق الضغط مرتين: ضغطة واحدة = عاجل (للعناصر غير المشطوبة فقط)
+    if(uit && !uit.s){ e.stopPropagation(); toggleUrgent(ug.dataset.urg); return; }
+  }
   if(e.target.id === 'clearBtn'){ clearDone(); return; }
   const ad = e.target.closest('.item[data-addsaved]'); if(ad){ addSaved(ad.dataset.addsaved, ad.dataset.addq); return; }
   const sv = e.target.closest('.item[data-saved]'); if(sv){ savedMenu(sv.dataset.saved); return; }
@@ -1533,7 +1576,7 @@ function itemMenu(id){
     ${it.K ? '' : `<button class="act" data-a="move"><span class="ic">${it.L ? '📅' : '📋'}</span>${it.L ? 'نقل لمقاضي اليوم' : 'نقل للمقاضي الطويلة'}</button>`}
     <button class="act" data-a="edit"><span class="ic">✏️</span>تعديل</button>
     <button class="act red" data-a="del"><span class="ic">🗑️</span>حذف من القائمة</button></div>`);
-  $('actTitle').innerHTML = `${urg ? '<span class="udot"></span>' : ''}${nameHTML(it.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
+  $('actTitle').innerHTML = `${urg ? '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#d62b2b;margin-inline-end:7px;vertical-align:middle"></span>' : ''}${nameHTML(it.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-a]'); if(!a) return;
     if(a.dataset.a === 'del'){ closeSheet(); del(id); }
