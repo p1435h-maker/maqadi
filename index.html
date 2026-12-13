@@ -150,6 +150,11 @@
   @keyframes bellPulse{0%,100%{box-shadow:0 0 0 0 #d62b2b66}50%{box-shadow:0 0 0 6px #d62b2b00}}
   .flagdot{position:absolute;top:-4px;left:-4px;width:12px;height:12px;border-radius:50%;background:#d62b2b;box-shadow:0 0 0 2px var(--bg,#f4f2ec);animation:flagPulse 1.4s infinite}
   @keyframes flagPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+  .udot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#d62b2b;margin-inline-end:7px;vertical-align:middle;flex-shrink:0;
+    box-shadow:0 0 0 0 #d62b2b88;animation:uPulse 1.2s ease-in-out infinite}
+  @keyframes uPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 #d62b2b88}50%{transform:scale(1.25);box-shadow:0 0 0 6px #d62b2b00}}
+  .item.urgent:not(.done){background:#fff5f3}
+  .item.done .udot{animation:none;opacity:.35;background:#c0533f}
   .flagRow{background:#fdecea;border-radius:12px;padding:10px;margin:6px 0}
   .fbtns{display:flex;gap:8px;flex-wrap:wrap}
   .ago{font-size:12px;color:var(--soft);font-weight:400}
@@ -266,7 +271,7 @@
 
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
-  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V62</span></div>
+  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V63</span></div>
 </div>
 
 <div class="aov" id="addOv">
@@ -307,7 +312,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 62;
+const VERSION = 63;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -1067,9 +1072,10 @@ function row(it, isNew){
                     : (it.a ? 'أضافه ' + esc(it.a) + ' · ' : '') + ago(added(it));
   const cat = catOf(it);
   const fr = !it.s && S.fresh && S.fresh[it.id];
-  return `<div class="item ${it.s?'done':''} ${isNew?'new':''} ${fr?'fresh':''}" data-id="${it.id}" style="--cc:${cat.c}">
+  const urg = !!it.U;
+  return `<div class="item ${it.s?'done':''} ${isNew?'new':''} ${fr?'fresh':''} ${urg?'urgent':''}" data-id="${it.id}" style="--cc:${cat.c}">
     <div class="box">${CHECK}</div>
-    <div class="txt"><div class="name">${fr ? '<span class="newtag">جديد</span>' : ''}${nameHTML(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}${TAB === 'all' ? `<span class="ltag">(${LIST_NAMES[listOf(it)]})</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
+    <div class="txt"><div class="name">${urg ? '<span class="udot" title="عاجل"></span>' : ''}${fr ? '<span class="newtag">جديد</span>' : ''}${nameHTML(it.n)}${ZW}${it.q ? `<span class="qty">${esc(it.q)}</span>` : ''}${TAB === 'all' ? `<span class="ltag">(${LIST_NAMES[listOf(it)]})</span>` : ''}</div><div class="meta"><span class="ctag">${cat.e} ${cat.n}${ZW}</span>${ZW}${meta}</div></div>
     <button class="more" data-more="${it.id}" aria-label="خيارات">${DOTS}</button></div>`;
 }
 function render(newIds){
@@ -1091,7 +1097,8 @@ function render(newIds){
   $('sortBtn').innerHTML = sl;
   if(TAB === 'saved'){ renderSaved(all); return; }
   const mine = TAB === 'all' ? all : all.filter(inTab);
-  const cmp = S.sort === 'cat' ? ((a,b) => (catOf(a).i - catOf(b).i) || abc(a,b)) : abc;
+  const baseCmp = S.sort === 'cat' ? ((a,b) => (catOf(a).i - catOf(b).i) || abc(a,b)) : abc;
+  const cmp = (a,b) => (!!b.U - !!a.U) || baseCmp(a,b);
   const act = mine.filter(it=>!it.s).sort(cmp);
   const done = mine.filter(it=>it.s).sort(cmp);
   const R = list => { let last = null, h = '';
@@ -1520,17 +1527,27 @@ function listsMenu(auto){
 function itemMenu(id){
   const it = S.items[id]; if(!it) return;
   const c = catOf(it);
+  const urg = !!it.U;
   sheet(it.n, `<div class="acts">
+    <button class="act" data-a="urgent"><span class="ic">${urg ? '🔴' : '⚪'}</span>${urg ? 'إلغاء العاجل' : 'تعيين كعاجل / مهم'}${urg ? '<span style="margin-inline-start:auto;color:#d62b2b;font-weight:800;font-size:13px">عاجل</span>' : ''}</button>
     ${it.K ? '' : `<button class="act" data-a="move"><span class="ic">${it.L ? '📅' : '📋'}</span>${it.L ? 'نقل لمقاضي اليوم' : 'نقل للمقاضي الطويلة'}</button>`}
     <button class="act" data-a="edit"><span class="ic">✏️</span>تعديل</button>
     <button class="act red" data-a="del"><span class="ic">🗑️</span>حذف من القائمة</button></div>`);
-  $('actTitle').innerHTML = `${nameHTML(it.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
+  $('actTitle').innerHTML = `${urg ? '<span class="udot"></span>' : ''}${nameHTML(it.n)}${ZW} <span style="font-size:14px;font-weight:700;color:${c.c};margin-inline-start:6px">${c.e} ${c.n}</span>`;
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-a]'); if(!a) return;
     if(a.dataset.a === 'del'){ closeSheet(); del(id); }
     if(a.dataset.a === 'move'){ closeSheet(); move(id); }
     if(a.dataset.a === 'edit'){ itemEditSheet(id, c.id, it.n, it.q || ''); }
+    if(a.dataset.a === 'urgent'){ closeSheet(); toggleUrgent(id); }
   };
+}
+function toggleUrgent(id){
+  const ex = S.items[id]; if(!ex) return;
+  const it = {...ex, U: ex.U ? 0 : 1, t: Date.now()};
+  S.items[id] = it; save(); render([id]); sendOp(it);
+  toast(it.U ? 'عُيّن كعاجل 🔴' : 'أُلغي العاجل');
+  vibrate(20);
 }
 function itemEditSheet(id, cat, name, q){
   const it = S.items[id]; if(!it) return;
