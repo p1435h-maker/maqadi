@@ -273,7 +273,7 @@
 
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
-  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V65</span></div>
+  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V66</span></div>
 </div>
 
 <div class="aov" id="addOv">
@@ -314,7 +314,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 65;
+const VERSION = 66;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -524,8 +524,10 @@ function connect(){
     let kinds = [];
     if(p.k === 'hdel' && p.key){ if(S.counts[p.key]){ if(p.sc) dropScope(p.key, p.sc); else delete S.counts[p.key]; save(); render(); } return; }
     if(p.k === 'snap' && p.pin && !S.adminOn && (!S.pin || (p.pin.ts||0) > (S.pin.ts||0))){ S.pin = p.pin; save(); }
-    if(p.k === 'op' && p.it) { const r = apply(p.it); if(r) kinds.push({r, it:p.it}); }
-    if(p.k === 'snap' && Array.isArray(p.its)) for(const it of p.its){ const r = apply(it); if(r) kinds.push({r,it}); }
+    const urgNow = [];
+    if(p.k === 'op' && p.it) { const nu = urgentNew(p.it); const r = apply(p.it); if(r) kinds.push({r, it:p.it}); if(nu && r) urgNow.push(p.it); }
+    if(p.k === 'snap' && Array.isArray(p.its)) for(const it of p.its){ const nu = urgentNew(it); const r = apply(it); if(r) kinds.push({r,it}); if(nu && r) urgNow.push(it); }
+    if(live && urgNow.length) urgentAlert(urgNow[0]);
     if(kinds.length){
       S.fresh = S.fresh || {};
       for(const k of kinds) if((k.r === 'add' || k.r === 'edit') && !k.it.s && !k.it.d) S.fresh[k.it.id] = 1;
@@ -543,6 +545,12 @@ async function publish(obj){
     const r = await fetch(`${SERVER}/${CHANNEL}`, {method:'POST', body: await seal(obj)});
     if(!r.ok) throw 0;
   }catch(e){ dirty = true; }
+}
+/* عاجل: يُعتبر جديداً إذا لم يكن عاجلاً قبل الاستقبال */
+function urgentNew(it){ const ex = S.items[it.id]; return !!it.U && !it.s && !it.d && !(ex && ex.U && !ex.s && !ex.d); }
+function urgentAlert(it){
+  vibrate([250,120,250]);
+  if(listOf(it) !== TAB){ S.tabPulse = S.tabPulse || {}; S.tabPulse[listOf(it)] = true; }
 }
 function sendOp(it){ noteAdd(it); renderRem(); publish({v:VERSION, k:'op', dev:S.dev, it}); }
 function sendSnapshot(force){
@@ -806,13 +814,15 @@ function pinChangeMenu(){
 function peopleMenu(){
   if(!S.adminOn) return;
   const ph = S.phones || {};
-  const rows = members().map(n => {
+  const names = (S.me ? [S.me] : []).concat(members());
+  const rows = names.map(n => {
     const num = ph[n] || '';
     const show = num ? (num.startsWith('966') ? '0' + num.slice(3) : num) : 'بلا رقم';
-    return `<div class="flagRow"><b>${esc(n)}</b> <span class="ago" style="direction:ltr">${esc(show)}</span>
+    const me = n === S.me;
+    return `<div class="flagRow"><b>${esc(n)}</b>${me ? ' <span class="ago">(أنت)</span>' : ''} <span class="ago" style="direction:ltr">${esc(show)}</span>
       <div class="fbtns">
         <button type="button" class="mbtn" data-enum="${esc(n)}">تعديل</button>
-        <button type="button" class="mbtn" data-del="${esc(n)}">حذف</button>
+        ${me ? '' : `<button type="button" class="mbtn" data-del="${esc(n)}">حذف</button>`}
       </div></div>`;
   }).join('') || '<p style="margin:8px 0;color:var(--soft)">لا يوجد أفراد بعد. أضف أول فرد بالزر أدناه.</p>';
   sheet('إضافة وتعديل فرد', `${rows}
@@ -843,16 +853,17 @@ function addPersonForm(){
 }
 function editPersonForm(n){
   if(!S.adminOn) return;
-  sheet('تعديل «' + n + '»', `<label class="lbl">الاسم</label><input id="epName" class="fld" autocomplete="off" value="${esc(n)}">
+  const isMe = n === S.me;
+  sheet('تعديل «' + n + '»', `<label class="lbl">الاسم${isMe ? ' (اسمك يُغيَّر من «تعديل اسمي»)' : ''}</label><input id="epName" class="fld" autocomplete="off" value="${esc(n)}"${isMe ? ' readonly style="opacity:.6"' : ''}>
     <label class="lbl">رقم الواتساب</label><input id="epNum" class="fld" inputmode="tel" placeholder="05xxxxxxxx" value="${esc((() => { const p=(S.phones||{})[n]||''; return p.startsWith('966')?'0'+p.slice(3):p; })())}">
     <div class="err" id="epErr"></div>
     <button class="btn" id="epOk">حفظ التعديل</button>
-    <button class="btn" id="epDel" style="background:var(--red);margin-top:8px">حذف الفرد</button>
+    ${isMe ? '' : '<button class="btn" id="epDel" style="background:var(--red);margin-top:8px">حذف الفرد</button>'}
     <button class="btn" id="epBack" style="background:#8a8175;margin-top:8px">رجوع</button>`);
   $('epBack').onclick = () => peopleMenu();
-  $('epDel').onclick = () => confirmHide(n);
+  if($('epDel')) $('epDel').onclick = () => confirmHide(n);
   $('epOk').onclick = () => {
-    const newName = $('epName').value.trim(); const num = waNum($('epNum').value);
+    const newName = isMe ? n : $('epName').value.trim(); const num = waNum($('epNum').value);
     if(!newName){ $('epErr').textContent = 'اكتب الاسم'; return; }
     if(num.length < 9){ $('epErr').textContent = 'اكتب الرقم كاملاً (مثال: 05xxxxxxxx)'; return; }
     S.phones = S.phones || {};
@@ -1588,6 +1599,7 @@ function itemMenu(id){
 function toggleUrgent(id){
   const ex = S.items[id]; if(!ex) return;
   const it = {...ex, U: ex.U ? 0 : 1, t: Date.now()};
+  if(it.U && !it.s) urgentAlert(it);
   S.items[id] = it; save(); render([id]); sendOp(it);
   toast(it.U ? 'عُيّن كعاجل 🔴' : 'أُلغي العاجل');
   vibrate(20);
