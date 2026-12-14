@@ -273,7 +273,7 @@
 
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
-  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V66</span></div>
+  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V67</span></div>
 </div>
 
 <div class="aov" id="addOv">
@@ -314,7 +314,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 66;
+const VERSION = 67;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -333,6 +333,7 @@ function load(){
   s.dev = s.dev || rid(8);
   s.me = s.me || '';
   s.code = s.code || '';
+  s.ros = s.ros || {};          // سجل الأفراد المشترك: الاسم -> {num, t, del}
   s.last = s.last || 0;         // آخر وقت رسالة مستلمة (ثوانٍ)
   s.adminOn = false;            // يُقفل عند كل فتح للتطبيق
   return s;
@@ -523,6 +524,7 @@ function connect(){
     if(p.k === 'bell'){ save(); if(Date.now()/1000 - m.time < 180 && (!p.to || p.to === S.me)) ringIn(p); return; }
     let kinds = [];
     if(p.k === 'hdel' && p.key){ if(S.counts[p.key]){ if(p.sc) dropScope(p.key, p.sc); else delete S.counts[p.key]; save(); render(); } return; }
+    if(p.k === 'snap' && p.ros) mergeRos(p.ros);
     if(p.k === 'snap' && p.pin && !S.adminOn && (!S.pin || (p.pin.ts||0) > (S.pin.ts||0))){ S.pin = p.pin; save(); }
     const urgNow = [];
     if(p.k === 'op' && p.it) { const nu = urgentNew(p.it); const r = apply(p.it); if(r) kinds.push({r, it:p.it}); if(nu && r) urgNow.push(p.it); }
@@ -557,7 +559,7 @@ function sendSnapshot(force){
   if(!force && !dirty && Date.now() - lastSnap < 20000) return;
   lastSnap = Date.now(); dirty = false;
   let its = Object.values(S.items).sort((a,b)=> b.t - a.t);
-  let body = {v:VERSION, k:'snap', dev:S.dev, its, pin:S.pin||null};
+  let body = {v:VERSION, k:'snap', dev:S.dev, its, pin:S.pin||null, ros:S.ros||{}};
   while(new Blob([JSON.stringify(body)]).size > 2700 && its.length){
     // احذف أقدم المحذوفات أولاً ثم أقدم المشطوبات
     let i = findLastIdx(its, x=>x.d); if(i<0) i = findLastIdx(its, x=>x.s); if(i<0) i = its.length-1;
@@ -603,10 +605,33 @@ const TONES = {
 };
 function playTone(id){ const x = TONES[id] || TONES.door; tone(x.p, x.t, x.v); }
 const PHRASES_BELL = ['وصلت السوبرماركت، تبون شي؟', 'شوفوا مقاضي، أضفت أغراض', 'خلصت التسوق', 'اتصل علي'];
+/* ===== سجل الأفراد المشترك: كل تغيير له وقت، والأحدث يفوز ===== */
+function migrateRos(){
+  S.ros = S.ros || {};
+  for(const n in (S.phones||{})) if(!S.ros[n]) S.ros[n] = {num: S.phones[n], t: 1, del: false};
+  for(const n in (S.hidden||{})) if(!S.ros[n] || S.ros[n].t < S.hidden[n]) S.ros[n] = {num: (S.phones||{})[n] || '', t: S.hidden[n], del: true};
+  applyRos();
+}
+function applyRos(){
+  S.phones = {}; S.hidden = {};
+  for(const n in (S.ros||{})){ const r = S.ros[n]; if(r.del) S.hidden[n] = r.t; else if(r.num) S.phones[n] = r.num; }
+}
+function setRos(name, num, del){
+  S.ros = S.ros || {};
+  S.ros[name] = {num: num || '', t: Date.now(), del: !!del};
+  applyRos(); save(); sendSnapshot(true);
+}
+function mergeRos(r){
+  S.ros = S.ros || {};
+  let ch = false;
+  for(const n in r){ const x = r[n]; if(x && (!S.ros[n] || x.t > S.ros[n].t)){ S.ros[n] = x; ch = true; } }
+  if(ch){ applyRos(); save(); render(); }
+}
 function members(){
   const set = new Set(Object.keys(S.members || {}));
   for(const it of Object.values(S.items)) for(const n of [it.a, it.b, it.p]) if(n) set.add(n);
   for(const n of Object.keys(S.phones || {})) set.add(n);
+  for(const n in (S.ros || {})) if(!S.ros[n].del) set.add(n);
   set.delete(S.me); set.delete('');
   const hid = S.hidden || {}, seen = S.members || {};
   return [...set].filter(n => !hid[n] || (seen[n] || 0) > hid[n]).sort((a,b) => a.localeCompare(b, 'ar'));
@@ -731,7 +756,7 @@ function bellStatus(force){
   $('actBody').onclick = e => {
     const b = e.target.closest('[data-ph]'); if(!b) return;
     const one = missing.length === 1 ? missing[0] : '';
-    if(one && $('bellNum')){ const v = waNum($('bellNum').value); if(v.length >= 9){ S.phones = S.phones || {}; S.phones[one] = v; save(); } }
+    if(one && $('bellNum')){ const v = waNum($('bellNum').value); if(v.length >= 9){ setRos(one, v, false); } }
     const msg = '🔔 ' + PHRASES_BELL[+b.dataset.ph] + '\n— ' + S.me + '\n' + remLink();
     const num = one && (S.phones||{})[one];
     closeSheet(); BELL = null;
@@ -846,7 +871,7 @@ function addPersonForm(){
     const name = $('apName').value.trim(); const num = waNum($('apNum').value);
     if(!name){ $('apErr').textContent = 'اكتب الاسم'; return; }
     if(num.length < 9){ $('apErr').textContent = 'اكتب الرقم كاملاً (مثال: 05xxxxxxxx)'; return; }
-    S.phones = S.phones || {}; S.phones[name] = num; if(S.hidden) delete S.hidden[name];
+    setRos(name, num, false);
     S.approved = S.approved || {}; S.approved[name] = 1;
     save(); toast('أُضيف ' + name); peopleMenu();
   };
@@ -866,16 +891,14 @@ function editPersonForm(n){
     const newName = isMe ? n : $('epName').value.trim(); const num = waNum($('epNum').value);
     if(!newName){ $('epErr').textContent = 'اكتب الاسم'; return; }
     if(num.length < 9){ $('epErr').textContent = 'اكتب الرقم كاملاً (مثال: 05xxxxxxxx)'; return; }
-    S.phones = S.phones || {};
     if(newName !== n){
-      delete S.phones[n];
       if(S.approved && S.approved[n]){ S.approved[newName] = S.approved[n]; delete S.approved[n]; }
       if(S.members && S.members[n]){ S.members[newName] = S.members[n]; delete S.members[n]; }
       if(S.devs && S.devs[n]){ S.devs[newName] = S.devs[n]; delete S.devs[n]; }
       if(S.remTo === n) S.remTo = newName;
+      setRos(n, '', true);
     }
-    S.phones[newName] = num;
-    if(S.hidden) delete S.hidden[newName];
+    setRos(newName, num, false);
     save(); toast('حُفظت بيانات ' + newName); peopleMenu();
   };
 }
@@ -962,8 +985,7 @@ function confirmHide(name){
   $('hideBack').onclick = () => peopleMenu();
   const go = () => {
     if(norm($('hideInp').value) !== norm(name)){ $('hideErr').textContent = 'الاسم غير مطابق'; return; }
-    S.hidden = S.hidden || {}; S.hidden[name] = Date.now();
-    if(S.phones) delete S.phones[name];
+    setRos(name, '', true);
     if(S.approved) delete S.approved[name];
     if(S.remTo === name) S.remTo = '';
     save(); toast('حُذف ' + name); peopleMenu();
@@ -1816,7 +1838,7 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
   if(!S.code){ S.code = rid(12); save(); }                                               // أول جهاز: رمز تلقائي خفي
   // يبقى الرمز في الرابط ليحتفظ به الآيفون عند الإضافة للشاشة الرئيسية
   if(!m || c !== S.code) history.replaceState(null, '', location.pathname + '#k=' + S.code);
-  showName(); render(); renderFlags();
+  migrateRos(); showName(); render(); renderFlags();
   setTimeout(askSent, 1500);
   await setupKey(S.code); connect();
   if(!S.me) askName();
