@@ -43,6 +43,7 @@
     padding:6px 12px;font:inherit;font-size:13px;color:var(--ink);display:flex;align-items:center;gap:7px}
   .dot{width:8px;height:8px;border-radius:50%;background:#bbb;transition:.3s}
   .dot.on{background:#2fb37a;box-shadow:0 0 0 3px #2fb37a22}
+  .dot.err{background:#d62b2b;box-shadow:0 0 0 3px #d62b2b22}
 
   .add{margin-top:10px;display:grid;grid-template-columns:1fr;gap:8px;position:relative}
   .aov{position:fixed;inset:0;background:#2a2a2a55;display:none;align-items:flex-start;justify-content:center;z-index:70;padding:20px;box-sizing:border-box}
@@ -273,7 +274,7 @@
 
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
-  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V69</span></div>
+  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V70</span></div>
 </div>
 
 <div class="aov" id="addOv">
@@ -314,7 +315,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 69;
+const VERSION = 70;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -325,6 +326,7 @@ const MAX_SUGG = 4;
 /* ===== الحالة ===== */
 const KEY = 'maqadi.v1';
 let cntT = null, cntSent = {};   // مزامنة المحفوظات: آخر نسخة أُرسلت لكل مفتاح
+let clockOffset = 0, syncErr = false, syncCode = 0, retryQ = [], retryT = null, retryN = 0, snapBusy = false, lastHiReply = 0, lastUpd = 0;
 let S = load();
 function load(){
   let s; try{ s = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
@@ -339,11 +341,11 @@ function load(){
   s.adminOn = false;            // يُقفل عند كل فتح للتطبيق
   return s;
 }
-function save(){
+function save(touch = true){
   const cut = Date.now() - KEEP_DELETED_DAYS*864e5;
   for(const id in S.items){ const it=S.items[id]; if(it.d && it.t < cut) delete S.items[id]; }
   try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
-  clearTimeout(cntT); cntT = setTimeout(flushCounts, 700);
+  if(touch){ clearTimeout(cntT); cntT = setTimeout(flushCounts, 700); }
 }
 function rid(n){ const c='abcdefghijklmnopqrstuvwxyz0123456789'; let r=''; const a=crypto.getRandomValues(new Uint8Array(n)); for(const x of a) r+=c[x%36]; return r; }
 
@@ -507,31 +509,39 @@ async function open_(txt){
 
 /* ===== المزامنة عبر ntfy ===== */
 let es = null, online = false, connectAt = 0, lastSnap = 0, dirty = false, lastRecv = 0;
-function connect(){
+function connect(force){
   if(!CHANNEL || !AES) return;
+  if(!force && es && es.readyState === 1 && Date.now() - lastRecv < 60000) return;
   if(es){ es.close(); es = null; }
   const since = S.last ? Math.max(S.last - 5, Math.floor(Date.now()/1000) - 12*3600) : '12h';
   connectAt = Date.now()/1000; lastRecv = Date.now();
-  cntSent = {};   // عند الاتصال نعيد إرسال المحفوظات كاملة
   es = new EventSource(`${SERVER}/${CHANNEL}/sse?since=${since}`);
-  es.onopen = () => { setOnline(true); sendSnapshot(); flushCounts(); };
+  es.onopen = () => { setOnline(true); publish({v:VERSION, k:'hi', dev:S.dev, needCnt:1}); sendSnapshot(); flushCounts(); };
   es.onmessage = async e => {
     lastRecv = Date.now();
     let m; try{ m = JSON.parse(e.data); }catch(_){ return; }
-    if(m.event !== 'message') return;
-    if(m.time > S.last) S.last = m.time;
+    if(m.event !== 'message' || !m.message || m.attachment) return;
     let p; try{ p = await open_(m.message); }catch(_){ save(); return; }
+    if(m.time > S.last) S.last = m.time;
+    if(m.time) clockOffset = m.time*1000 - Date.now();
     if(!p || p.dev === S.dev) { save(); return; }
     const live = m.time >= connectAt - 3;
     if(p.me && checkMember(p.me, p.dev, m.time)){ S.members = S.members || {}; S.members[p.me] = Math.max(S.members[p.me] || 0, m.time*1000); }
+    if(p.k === 'hi'){
+      if(Date.now() - lastHiReply > 15000){
+        lastHiReply = Date.now();
+        setTimeout(async () => { await sendSnapshot(true); if(p.needCnt){ cntSent = {}; await flushCounts(); } }, 300 + Math.random()*900);
+      }
+      return;
+    }
     if(p.k === 'back'){ if(p.to === S.me) bellBack(p); return; }
     if(p.k === 'bell'){ save(); if(Date.now()/1000 - m.time < 180 && (!p.to || p.to === S.me)) ringIn(p); return; }
     let kinds = [];
     if(p.k === 'cnt' && p.ks){ mergeCounts(p.ks); save(); render(); return; }
-    if(p.k === 'cdel' && Array.isArray(p.keys)){ S.cdel = S.cdel || {}; for(const k of p.keys){ S.cdel[k] = Date.now(); delete S.counts[k]; delete cntSent[k]; } save(); render(); return; }
+    if(p.k === 'cdel' && Array.isArray(p.keys)){ S.cdel = S.cdel || {}; for(const k of p.keys){ S.cdel[k] = nowSrv(); delete S.counts[k]; delete cntSent[k]; } save(); render(); return; }
     if(p.k === 'hdel' && p.key){ if(S.counts[p.key]){ if(p.sc) dropScope(p.key, p.sc); else delete S.counts[p.key]; save(); render(); } return; }
-    if(p.k === 'snap' && p.ros) mergeRos(p.ros);
-    if(p.k === 'snap' && p.pin && !S.adminOn && (!S.pin || (p.pin.ts||0) > (S.pin.ts||0))){ S.pin = p.pin; save(); }
+    if((p.k === 'snap' || p.k === 'meta') && p.ros) mergeRos(p.ros);
+    if((p.k === 'snap' || p.k === 'meta') && p.pin && !S.adminOn && (!S.pin || (p.pin.ts||0) > (S.pin.ts||0))){ S.pin = p.pin; save(); }
     const urgNow = [];
     if(p.k === 'op' && p.it) { const nu = urgentNew(p.it); const r = apply(p.it); if(r) kinds.push({r, it:p.it}); if(nu && r) urgNow.push(p.it); }
     if(p.k === 'snap' && Array.isArray(p.its)) for(const it of p.its){ const nu = urgentNew(it); const r = apply(it); if(r) kinds.push({r,it}); if(nu && r) urgNow.push(it); }
@@ -542,17 +552,38 @@ function connect(){
       save(); render(kinds.filter(k=>k.r==='add').map(k=>k.it.id)); if(live) alertFor(kinds); }
     else save();
   };
-  es.onerror = () => { setOnline(false); es.close(); es = null; setTimeout(()=>{ if(!es) connect(); }, 3000); };
+  es.onerror = () => { setOnline(false); es.close(); es = null; setTimeout(()=>{ if(!es) connect(true); }, 3000); };
 }
-function setOnline(v){ online = v; document.getElementById('dot').classList.toggle('on', v); }
+function setOnline(v){ online = v; setDot(); }
 
 async function publish(obj){
+  if(!AES || !CHANNEL){ dirty = true; return false; }
+  let ok = false, code = 0;
   try{
-    if(!AES) throw 0;
     obj.me = S.me;
     const r = await fetch(`${SERVER}/${CHANNEL}`, {method:'POST', body: await seal(obj)});
-    if(!r.ok) throw 0;
-  }catch(e){ dirty = true; }
+    ok = r.ok; code = r.status;
+  }catch(e){ code = 0; }
+  if(ok){ syncErr = false; syncCode = 0; retryN = 0; setDot(); return true; }
+  dirty = true; syncErr = true; syncCode = code; setDot();
+  queueRetry(obj);
+  return false;
+}
+function queueRetry(obj){
+  if(retryQ.length < 60) retryQ.push(obj);
+  clearTimeout(retryT);
+  const d = [5e3, 15e3, 45e3][Math.min(retryN, 2)]; retryN++;
+  retryT = setTimeout(flushRetry, d);
+}
+async function flushRetry(){
+  retryT = null;
+  const q = retryQ; retryQ = [];
+  for(const o of q){ await publish(o); await pause(200); }
+}
+function setDot(){
+  const d = document.getElementById('dot'); if(!d) return;
+  d.classList.toggle('on', online && !syncErr && !!CHANNEL && !!AES);
+  d.classList.toggle('err', syncErr);
 }
 /* عاجل: يُعتبر جديداً إذا لم يكن عاجلاً قبل الاستقبال */
 function urgentNew(it){ const ex = S.items[it.id]; return !!it.U && !it.s && !it.d && !(ex && ex.U && !ex.s && !ex.d); }
@@ -561,47 +592,62 @@ function urgentAlert(it){
   if(listOf(it) !== TAB){ S.tabPulse = S.tabPulse || {}; S.tabPulse[listOf(it)] = true; }
 }
 function sendOp(it){ noteAdd(it); renderRem(); publish({v:VERSION, k:'op', dev:S.dev, it}); }
-function sendSnapshot(force){
+async function sendSnapshot(force){
   if(!force && !dirty && Date.now() - lastSnap < 20000) return;
-  lastSnap = Date.now(); dirty = false;
-  let its = Object.values(S.items).sort((a,b)=> b.t - a.t);
-  let body = {v:VERSION, k:'snap', dev:S.dev, its, pin:S.pin||null, ros:S.ros||{}};
-  while(new Blob([JSON.stringify(body)]).size > 2700 && its.length){
-    // احذف أقدم المحذوفات أولاً ثم أقدم المشطوبات
-    let i = findLastIdx(its, x=>x.d); if(i<0) i = findLastIdx(its, x=>x.s); if(i<0) i = its.length-1;
-    its.splice(i,1);
-  }
-  publish(body);
+  if(snapBusy) return;
+  snapBusy = true; lastSnap = Date.now(); dirty = false;
+  try{
+    const its = Object.values(S.items).sort((a,b)=> b.t - a.t);
+    await publish({v:VERSION, k:'meta', dev:S.dev, pin:S.pin||null, ros:S.ros||{}});
+    let batch = [];
+    for(const it of its){
+      batch.push(it);
+      if(new Blob([JSON.stringify({v:VERSION, k:'snap', dev:S.dev, its:batch})]).size > 2000){
+        batch.pop();
+        if(batch.length){ await publish({v:VERSION, k:'snap', dev:S.dev, its:batch}); await pause(200); }
+        batch = [it];
+      }
+    }
+    if(batch.length) await publish({v:VERSION, k:'snap', dev:S.dev, its:batch});
+  } finally { snapBusy = false; }
 }
 function findLastIdx(a,f){ for(let i=a.length-1;i>=0;i--) if(f(a[i])) return i; return -1; }
 
 /* ===== المحفوظات: تتزامن بين الأجهزة ===== */
+const pause = ms => new Promise(r => setTimeout(r, ms));
+function nowSrv(){ return Math.round(Date.now() + clockOffset); }
+function cntBase(v){ return JSON.stringify({...v, u:0}); }
 function countsDelta(){
   const up = {}, gone = [];
   for(const k in S.counts){
-    const j = JSON.stringify(S.counts[k]);
-    if(cntSent[k] !== j){ up[k] = S.counts[k]; cntSent[k] = j; if(S.cdel && S.cdel[k]) delete S.cdel[k]; }
+    if(cntSent[k] !== cntBase(S.counts[k])){
+      S.counts[k].u = nowSrv(); cntSent[k] = cntBase(S.counts[k]);
+      up[k] = S.counts[k];
+      if(S.cdel && S.cdel[k]) delete S.cdel[k];
+    }
   }
   for(const k in cntSent) if(!S.counts[k]){ gone.push(k); delete cntSent[k]; }
   return {up, gone};
 }
-function flushCounts(){
+async function flushCounts(){
   cntT = null;
   if(!AES || !CHANNEL) return;
   const {up, gone} = countsDelta();
-  let batch = {};
+  const chunks = []; let batch = {};
   for(const k in up){
     batch[k] = up[k];
-    if(new Blob([JSON.stringify(batch)]).size > 1800){
+    if(new Blob([JSON.stringify({k:'cnt', ks:batch})]).size > 1800){
       const full = batch; batch = {}; batch[k] = up[k]; delete full[k];
-      if(Object.keys(full).length) publish({v:VERSION, k:'cnt', dev:S.dev, ks:full});
+      if(Object.keys(full).length) chunks.push(full);
     }
   }
-  if(Object.keys(batch).length) publish({v:VERSION, k:'cnt', dev:S.dev, ks:batch});
+  if(Object.keys(batch).length) chunks.push(batch);
+  for(const ks of chunks){ await publish({v:VERSION, k:'cnt', dev:S.dev, ks}); await pause(200); }
   if(gone.length){
     S.cdel = S.cdel || {};
-    for(const k of gone) S.cdel[k] = Date.now();
-    publish({v:VERSION, k:'cdel', dev:S.dev, keys:gone});
+    const t = nowSrv();
+    for(const k of gone) S.cdel[k] = t;
+    await publish({v:VERSION, k:'cdel', dev:S.dev, keys:gone});
   }
   const cut = Date.now() - 30*864e5;
   for(const k in (S.cdel || {})) if(S.cdel[k] < cut) delete S.cdel[k];
@@ -609,11 +655,13 @@ function flushCounts(){
 function mergeCounts(ks){
   S.cdel = S.cdel || {};
   for(const k in ks){
-    if(S.cdel[k]) continue;                       // محذوف عندي: لا يرجع
-    const r = ks[k], l = S.counts[k];
-    const v = l ? {...r, c: Math.max(r.c || 0, l.c || 0)} : r;
+    const r = ks[k], l = S.counts[k], del = S.cdel[k];
+    if(del && del >= (r.u || 0)) continue;          // حُذف بعد آخر تعديل فلا يعود
+    if(del) delete S.cdel[k];                       // أُعيد إضافته بعد الحذف
+    if(l && (l.u || 0) > (r.u || 0)) continue;      // عندي نسخة أحدث وستُرسل
+    const v = {...r, c: Math.max(r.c || 0, l ? (l.c || 0) : 0)};
     S.counts[k] = v;
-    cntSent[k] = JSON.stringify(v);               // حتى لا نعيد إرساله
+    cntSent[k] = cntBase(v);
   }
 }
 
@@ -662,7 +710,7 @@ function importBackup(){
 }
 
 document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'visible'){ setTimeout(autoClear, 4000); connect(); }
+  if(document.visibilityState === 'visible'){ setTimeout(autoClear, 4000); connect(false); checkUpdate(); }
 });
 window.addEventListener('online', () => connect());
 
@@ -880,6 +928,7 @@ function controlMenu(){
     <div class="acts">
     <button class="act" data-c="link"><span class="ic">📤</span>رابط التطبيق</button>
     <button class="act" data-c="entrants"><span class="ic">👥</span>قائمة الدخول${nFlags ? `<span style="margin-inline-start:auto;background:#d62b2b;color:#fff;border-radius:999px;padding:0 8px;font-size:12px;line-height:20px">${nFlags}</span>` : ''}</button>
+    <button class="act" data-c="code"><span class="ic">🔑</span>رمز العائلة</button>
     <button class="act" data-c="rotate"><span class="ic">🔄</span>تغيير رمز العائلة</button>
     <button class="act" data-c="pin"><span class="ic">🔑</span>تغيير الرقم السري</button>
     <button class="act" data-c="people"><span class="ic">👤</span>إضافة وتعديل فرد</button></div>`);
@@ -888,6 +937,7 @@ function controlMenu(){
     const c = a.dataset.c;
     if(c === 'link') linkMenu();
     if(c === 'entrants') entrantsMenu();
+    if(c === 'code') codeMenu();
     if(c === 'rotate') rotateConfirm();
     if(c === 'pin') pinChangeMenu();
     if(c === 'people') peopleMenu();
@@ -1051,7 +1101,8 @@ async function rotateNow(){
   S.code = rid(12); S.last = 0; S.rotAt = Date.now(); S.rej = []; S.flags = {};
   save(); renderFlags();
   history.replaceState(null, '', location.pathname + '#k=' + S.code);
-  await setupKey(S.code); connect();
+  cntSent = {};
+  await setupKey(S.code); connect(true);
   sendRotList();
 }
 function sendRotList(){
@@ -1788,7 +1839,9 @@ function mainMenu(){
     <button class="act" data-a="control"><span class="ic">🔐</span>التحكم</button>
     <button class="act" data-a="backup"><span class="ic">💾</span>نسخة احتياطية</button>
     <button class="act" data-a="family"><span class="ic">👨‍👩‍👧</span>عائلتي</button>
-    <button class="act" data-a="me"><span class="ic">✏️</span>تعديل اسمي ومنبهي</button></div>
+    <button class="act" data-a="me"><span class="ic">✏️</span>تعديل اسمي ومنبهي</button>
+    <button class="act" data-a="join"><span class="ic">🔗</span>ربط برمز عائلة</button>
+    <button class="act" data-a="sync"><span class="ic">🔄</span>مزامنة الآن</button></div>
     <p style="margin:10px 6px 0;font-size:12px">إصدار ${VERSION}</p>`);
   $('actBody').onclick = e => {
     const a = e.target.closest('[data-a]'); if(!a) return;
@@ -1797,10 +1850,58 @@ function mainMenu(){
     if(a.dataset.a === 'family') familyMenu();
     if(a.dataset.a === 'me') meMenu();
     if(a.dataset.a === 'backup') backupMenu();
+    if(a.dataset.a === 'join') joinMenu();
+    if(a.dataset.a === 'sync') syncNow();
   };
 }
 $('menuBtn').onclick = mainMenu;
 
+function codeMenu(){
+  sheet('رمز العائلة', `<p style="margin:0 0 8px;font-size:14px">أعطِ هذا الرمز لأهل البيت فقط، ولا تشاركه مع غيرهم.</p>
+    <div style="font-size:24px;font-weight:900;letter-spacing:2px;direction:ltr;text-align:center;padding:12px;background:#f4f1ea;border-radius:12px">${prettyCode(S.code)}</div>
+    <button class="btn" id="cpyCode" style="margin-top:10px">نسخ الرمز</button>`);
+  $('cpyCode').onclick = async () => {
+    try{ await navigator.clipboard.writeText(prettyCode(S.code)); toast('نُسخ الرمز'); }catch(e){ toast('تعذّر النسخ'); }
+  };
+}
+function joinMenu(){
+  sheet('ربط برمز عائلة', `<label class="lbl">اكتب رمز العائلة</label><input id="joinInp" class="fld" autocomplete="off" placeholder="xxxx-xxxx-xxxx">
+    <div class="err" id="joinErr"></div><button class="btn" id="joinOk">ربط</button>`);
+  $('joinOk').onclick = () => {
+    const c = cleanCode($('joinInp').value);
+    if(c.length < 12){ $('joinErr').textContent = 'الرمز ناقص، يتكون من 12 حرفاً أو رقماً'; return; }
+    joinFamily(c);
+  };
+}
+async function joinFamily(c){
+  if(c === S.code){ closeSheet(); toast('أنت مربوط بهذه العائلة'); return; }
+  S.code = c; S.last = 0; save(); cntSent = {};
+  history.replaceState(null, '', location.pathname + '#k=' + c);
+  closeSheet(); await setupKey(c); connect(true); toast('تم الربط برمز العائلة');
+}
+async function syncNow(){
+  if(!CHANNEL || !AES){ toast('الاتصال غير جاهز بعد'); return; }
+  cntSent = {}; connect(true);
+  await sendSnapshot(true); await flushCounts();
+  toast(syncErr ? 'فشلت المزامنة (رمز ' + (syncCode || 'شبكة') + ')' : 'تمت المزامنة');
+}
+async function checkUpdate(){
+  try{
+    if(Date.now() - lastUpd < 300e3) return;
+    lastUpd = Date.now();
+    const last = Number(sessionStorage.getItem('mqUpd') || 0);
+    if(Date.now() - last < 600e3) return;
+    const r = await fetch('index.html?u=' + Date.now(), {cache:'no-store'});
+    if(!r.ok) return;
+    const m = (await r.text()).match(/const VERSION = (\d+);/);
+    if(m && Number(m[1]) > VERSION){
+      sessionStorage.setItem('mqUpd', String(Date.now()));
+      const reg = navigator.serviceWorker ? await navigator.serviceWorker.getRegistration() : null;
+      if(reg) await reg.update();
+      location.reload();
+    }
+  }catch(e){}
+}
 async function install(){
   if(deferred){
     closeSheet(); deferred.prompt(); await deferred.userChoice; deferred = null; $('installBtn').style.display = 'none'; return;
@@ -1943,12 +2044,13 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
   migrateRos(); showName(); render(); renderFlags();
   setTimeout(askSent, 1500);
   await setupKey(S.code); connect();
+  setTimeout(checkUpdate, 3000);
   if(!S.me) askName();
 })();
 setInterval(() => { autoClear(); render(); }, 60000);   // تحديث «قبل كم دقيقة» + المسح التلقائي
 setTimeout(autoClear, 4000);
 /* مراقب الاتصال: إن صمت البث دون خطأ يُعاد الاتصال */
-setInterval(() => { if(document.visibilityState === 'visible' && CHANNEL && AES && Date.now() - lastRecv > 180e3) connect(); }, 60000);
+setInterval(() => { if(document.visibilityState === 'visible' && CHANNEL && AES && Date.now() - lastRecv > 180e3) connect(false); }, 60000);
 </script>
 </body>
 </html>
