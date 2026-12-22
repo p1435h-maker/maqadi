@@ -273,7 +273,7 @@
 
   <div class="list" id="active"></div>
   <div id="doneWrap"></div>
-  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V68</span></div>
+  <div class="foot"><span class="sig">AboEliasEduApps-AEEA</span><span class="ver">V69</span></div>
 </div>
 
 <div class="aov" id="addOv">
@@ -314,7 +314,7 @@
 
 <script>
 /* ===== الإعدادات ===== */
-const VERSION = 68;
+const VERSION = 69;
 let CHANNEL = '';      // يُشتق من رمز العائلة — لا يُكتب في الملف
 let AES = null;        // مفتاح التشفير — يُشتق من رمز العائلة
 const SERVER  = 'https://ntfy.sh';
@@ -324,6 +324,7 @@ const MAX_SUGG = 4;
 
 /* ===== الحالة ===== */
 const KEY = 'maqadi.v1';
+let cntT = null, cntSent = {};   // مزامنة المحفوظات: آخر نسخة أُرسلت لكل مفتاح
 let S = load();
 function load(){
   let s; try{ s = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
@@ -342,6 +343,7 @@ function save(){
   const cut = Date.now() - KEEP_DELETED_DAYS*864e5;
   for(const id in S.items){ const it=S.items[id]; if(it.d && it.t < cut) delete S.items[id]; }
   try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+  clearTimeout(cntT); cntT = setTimeout(flushCounts, 700);
 }
 function rid(n){ const c='abcdefghijklmnopqrstuvwxyz0123456789'; let r=''; const a=crypto.getRandomValues(new Uint8Array(n)); for(const x of a) r+=c[x%36]; return r; }
 
@@ -510,8 +512,9 @@ function connect(){
   if(es){ es.close(); es = null; }
   const since = S.last ? Math.max(S.last - 5, Math.floor(Date.now()/1000) - 12*3600) : '12h';
   connectAt = Date.now()/1000; lastRecv = Date.now();
+  cntSent = {};   // عند الاتصال نعيد إرسال المحفوظات كاملة
   es = new EventSource(`${SERVER}/${CHANNEL}/sse?since=${since}`);
-  es.onopen = () => { setOnline(true); sendSnapshot(); };
+  es.onopen = () => { setOnline(true); sendSnapshot(); flushCounts(); };
   es.onmessage = async e => {
     lastRecv = Date.now();
     let m; try{ m = JSON.parse(e.data); }catch(_){ return; }
@@ -524,6 +527,8 @@ function connect(){
     if(p.k === 'back'){ if(p.to === S.me) bellBack(p); return; }
     if(p.k === 'bell'){ save(); if(Date.now()/1000 - m.time < 180 && (!p.to || p.to === S.me)) ringIn(p); return; }
     let kinds = [];
+    if(p.k === 'cnt' && p.ks){ mergeCounts(p.ks); save(); render(); return; }
+    if(p.k === 'cdel' && Array.isArray(p.keys)){ S.cdel = S.cdel || {}; for(const k of p.keys){ S.cdel[k] = Date.now(); delete S.counts[k]; delete cntSent[k]; } save(); render(); return; }
     if(p.k === 'hdel' && p.key){ if(S.counts[p.key]){ if(p.sc) dropScope(p.key, p.sc); else delete S.counts[p.key]; save(); render(); } return; }
     if(p.k === 'snap' && p.ros) mergeRos(p.ros);
     if(p.k === 'snap' && p.pin && !S.adminOn && (!S.pin || (p.pin.ts||0) > (S.pin.ts||0))){ S.pin = p.pin; save(); }
@@ -569,6 +574,92 @@ function sendSnapshot(force){
   publish(body);
 }
 function findLastIdx(a,f){ for(let i=a.length-1;i>=0;i--) if(f(a[i])) return i; return -1; }
+
+/* ===== المحفوظات: تتزامن بين الأجهزة ===== */
+function countsDelta(){
+  const up = {}, gone = [];
+  for(const k in S.counts){
+    const j = JSON.stringify(S.counts[k]);
+    if(cntSent[k] !== j){ up[k] = S.counts[k]; cntSent[k] = j; if(S.cdel && S.cdel[k]) delete S.cdel[k]; }
+  }
+  for(const k in cntSent) if(!S.counts[k]){ gone.push(k); delete cntSent[k]; }
+  return {up, gone};
+}
+function flushCounts(){
+  cntT = null;
+  if(!AES || !CHANNEL) return;
+  const {up, gone} = countsDelta();
+  let batch = {};
+  for(const k in up){
+    batch[k] = up[k];
+    if(new Blob([JSON.stringify(batch)]).size > 1800){
+      const full = batch; batch = {}; batch[k] = up[k]; delete full[k];
+      if(Object.keys(full).length) publish({v:VERSION, k:'cnt', dev:S.dev, ks:full});
+    }
+  }
+  if(Object.keys(batch).length) publish({v:VERSION, k:'cnt', dev:S.dev, ks:batch});
+  if(gone.length){
+    S.cdel = S.cdel || {};
+    for(const k of gone) S.cdel[k] = Date.now();
+    publish({v:VERSION, k:'cdel', dev:S.dev, keys:gone});
+  }
+  const cut = Date.now() - 30*864e5;
+  for(const k in (S.cdel || {})) if(S.cdel[k] < cut) delete S.cdel[k];
+}
+function mergeCounts(ks){
+  S.cdel = S.cdel || {};
+  for(const k in ks){
+    if(S.cdel[k]) continue;                       // محذوف عندي: لا يرجع
+    const r = ks[k], l = S.counts[k];
+    const v = l ? {...r, c: Math.max(r.c || 0, l.c || 0)} : r;
+    S.counts[k] = v;
+    cntSent[k] = JSON.stringify(v);               // حتى لا نعيد إرساله
+  }
+}
+
+/* ===== نسخة احتياطية ===== */
+function backupMenu(){
+  sheet('نسخة احتياطية', `<div class="acts">
+    <button class="act" data-b="save"><span class="ic">💾</span>احفظ نسخة على الجوال</button>
+    <button class="act" data-b="restore"><span class="ic">📂</span>استعادة من نسخة</button></div>
+    <p style="margin:10px 6px 0;font-size:12px">الملف يحتوي على أسماء وأرقام أفراد العائلة، فاحفظه عندك فقط ولا ترسله لأحد.</p>`);
+  $('actBody').onclick = e => {
+    const b = e.target.closest('[data-b]'); if(!b) return;
+    if(b.dataset.b === 'save') exportBackup(); else importBackup();
+  };
+}
+function exportBackup(){
+  const data = {app:'maqadi', v:VERSION, at:new Date().toISOString(), me:S.me, items:S.items, ros:S.ros, counts:S.counts};
+  const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'maqadi-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('أُرسل الملف للتنزيل');
+}
+function importBackup(){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if(!f) return;
+    let d; try{ d = JSON.parse(await f.text()); }catch(e){ toast('الملف غير صالح'); return; }
+    if(!d || d.app !== 'maqadi' || !d.items || typeof d.items !== 'object'){ toast('هذا ليس ملف نسخة لمقاضي'); return; }
+    if(!confirm('ستُدمج أغراض النسخة مع ما عندك، ولن يُحذف شيء. متابعة؟')) return;
+    const ids = [];
+    for(const id in d.items){
+      const r = d.items[id], ex = S.items[id];
+      if(r && (!ex || (r.t || 0) > (ex.t || 0))){ S.items[id] = r; ids.push(id); }
+    }
+    if(d.ros) mergeRos(d.ros);
+    S.cdel = S.cdel || {};
+    for(const k in (d.counts || {})) if(!S.counts[k] && !S.cdel[k]) S.counts[k] = d.counts[k];
+    save(); render();
+    for(const id of ids) publish({v:VERSION, k:'op', dev:S.dev, it:S.items[id]});
+    toast('تمت الاستعادة: ' + ids.length + ' غرض');
+  };
+  inp.click();
+}
 
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible'){ setTimeout(autoClear, 4000); connect(); }
@@ -1695,6 +1786,7 @@ function mainMenu(){
   sheet('مقاضي', `<div class="acts">
     ${inst}
     <button class="act" data-a="control"><span class="ic">🔐</span>التحكم</button>
+    <button class="act" data-a="backup"><span class="ic">💾</span>نسخة احتياطية</button>
     <button class="act" data-a="family"><span class="ic">👨‍👩‍👧</span>عائلتي</button>
     <button class="act" data-a="me"><span class="ic">✏️</span>تعديل اسمي ومنبهي</button></div>
     <p style="margin:10px 6px 0;font-size:12px">إصدار ${VERSION}</p>`);
@@ -1704,6 +1796,7 @@ function mainMenu(){
     if(a.dataset.a === 'control') requireAdmin(controlMenu);
     if(a.dataset.a === 'family') familyMenu();
     if(a.dataset.a === 'me') meMenu();
+    if(a.dataset.a === 'backup') backupMenu();
   };
 }
 $('menuBtn').onclick = mainMenu;
@@ -1843,7 +1936,7 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
 (async () => {
   const m = location.hash.match(/k=([a-z0-9-]+)/i);
   const c = m ? cleanCode(m[1]) : '';
-  if(c.length >= 12 && c !== S.code){ S.code = c; S.last = 0; S.items = {}; save(); }   // دخول بالرابط العائلي
+  if(c.length >= 12 && c !== S.code){ S.code = c; S.last = 0; save(); }   // دخول بالرابط العائلي: نحتفظ بأغراضي وأرفعها للقناة الجديدة
   if(!S.code){ S.code = rid(12); save(); }                                               // أول جهاز: رمز تلقائي خفي
   // يبقى الرمز في الرابط ليحتفظ به الآيفون عند الإضافة للشاشة الرئيسية
   if(!m || c !== S.code) history.replaceState(null, '', location.pathname + '#k=' + S.code);
@@ -1854,9 +1947,8 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
 })();
 setInterval(() => { autoClear(); render(); }, 60000);   // تحديث «قبل كم دقيقة» + المسح التلقائي
 setTimeout(autoClear, 4000);
+/* مراقب الاتصال: إن صمت البث دون خطأ يُعاد الاتصال */
+setInterval(() => { if(document.visibilityState === 'visible' && CHANNEL && AES && Date.now() - lastRecv > 180e3) connect(); }, 60000);
 </script>
 </body>
 </html>
-
-/* مراقب الاتصال: إن صمت البث دون خطأ يُعاد الاتصال */
-setInterval(() => { if(document.visibilityState === 'visible' && CHANNEL && AES && Date.now() - lastRecv > 180e3) connect(); }, 60000);
